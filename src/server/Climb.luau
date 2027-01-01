@@ -12,6 +12,8 @@
 --                   next stop, for people who are on it. Safe at any moment, and as
 --                   often as anybody likes
 --   spawn(slot)     where somebody who has just come goes, or nil when it is not on
+--   half            true once they have been as far as the stuck floor. Nobody who is dead
+--                   comes back before that (Returns), and the next try begins there
 --   owns(id) canStart(p, handle) open(p, handle)   a press, by way of the jobs
 --   actor, tries, cables, phase (the name of the stage it is in)
 --
@@ -59,8 +61,8 @@ function Climb.new(ctx)
 	local set,creature=optional("ClimbShell"),optional("HunterClimb")
 	-- Nowhere to do it, or nothing to do it with. The old way up still works.
 	if not set or not creature then return nil end
-	return setmetatable({ctx=ctx,set=set,creature=creature,on=false,reached=false,tries=0,cables=Rules.Cables,ease=1,
-		grips={},shown={},said={},height=0,speed=0},Climb)
+	return setmetatable({ctx=ctx,set=set,creature=creature,on=false,reached=false,half=false,tries=0,cables=Rules.Cables,ease=1,
+		grips={},shown={},said={},learnt={},height=0,speed=0},Climb)
 end
 
 -- The set and the creature are other people's, and this is the only way to either of
@@ -223,6 +225,21 @@ local function turned(self,row)
 	self.worked+=by*Rules.Lap*(if #row.hands>1 then Rules.Mate/self.ctx.rules.Hands.Wheel.Mate else 1)
 end
 
+local function hung(self,id)
+	local row=self.ctx.haul.rows[id]
+	return row~=nil and #row.hands>0,row
+end
+-- Why what a hand does in here comes to nothing just now, and where to look.
+local function vain(self,id,still)
+	if still then return "this keeps it open for them" end
+	if self.phase=="Doors" and self.full then return "he is in the doorway: keep holding" end
+	if HOISTS[id] and self.band=="Out" and self.size>1 then
+		local other=if id=="ClimbHoistL" then "ClimbHoistR" else "ClimbHoistL"
+		if not (hung(self,other)) then return "one crank only holds it: somebody has to turn the other",other end
+	end
+	return nil
+end
+
 local finish={}
 -- A hand on any of it is as quick as somebody quick, from the moment it closes. The seconds
 -- are in Contracts.Hands. still is for a leaf that is only held on to: it goes where the
@@ -236,6 +253,9 @@ local function lay(self,id,at,still)
 		-- A crank is done when the thing it is turning is, and a gate that is only held never is.
 		ends=if wheel or still then false else nil,
 		can=function() return wanted(self,id)==true end,
+		why=function() return vain(self,id,still) end,
+		-- What a crank is turning is as far as that is, and not as far as the crank.
+		gauge=if wheel then function() return if id=="ClimbStarter" then self.started elseif self.band=="Out" then self.pull else nil end else nil,
 		onMove=if wheel then function(row) turned(self,row) end else nil,
 		onDone=function(_,p) if finish[id] then finish[id](self,id,p) end end})
 	self.posed[id]=nil
@@ -274,10 +294,6 @@ local function jaws(self,leaf,at)
 	local other=self.leaves[if leaf.id==LEAVES[1] then LEAVES[2] else LEAVES[1]]
 	return math.min(at,math.max(0,1-((if self.broad then GIRTH else NECK)-3*(1-other.at))/3))
 end
-local function hung(self,id)
-	local row=self.ctx.haul.rows[id]
-	return row~=nil and #row.hands>0,row
-end
 
 -- Going from one thing to the next -----------------------------------------------------------
 local enter,step={},{}
@@ -306,20 +322,22 @@ end
 
 function enter.Jolt(self)
 	-- It is stuck, and it has been since before they fell.
-	self.height,self.speed=Rules.Height.Jolt,0
+	self.height,self.speed=if self.half then Rules.Height.Jam else Rules.Height.Jolt,0
 	lamps(self,"Out")
 	front(self,"Shaft")
 	for _,leaf in self.leaves do push(self,leaf,Rules.Ajar) end
 end
 function step.Jolt(self,dt)
 	self.left-=dt
-	if self.left<=0 then to(self,"Doors") end
+	-- Whoever has been as far as the stuck floor begins with it. Every screen is made ready
+	-- in the black of this, so that is not left out.
+	if self.left<=0 then to(self,if self.half then "Jam" else "Doors") end
 end
 
 -- Its arms are in the gate -------------------------------------------------------------------
 function enter.Doors(self)
 	lamps(self,"Red")
-	self.started,self.worked,self.through,self.broad,self.flinch,self.full=0,0,0,nil,0,false
+	self.started,self.worked,self.through,self.broad,self.flinch,self.full=0,0,0,nil,Rules.Ready*self.ease,false
 	-- Somebody by themselves has only the one of them to mind. Not the same one every time.
 	local alone=Rules.by(Rules.Leaves,self.size)<2 and self.roll(1,2) or nil
 	for i,id in LEAVES do
@@ -327,7 +345,7 @@ function enter.Doors(self)
 		leaf.stuck,leaf.latch=alone~=nil and i~=alone,0
 		push(self,leaf,if leaf.stuck then 1 else Rules.Ajar)
 	end
-	self.rest=Rules.ArmRest*.5
+	self.rest=self.flinch+Rules.ArmRest*.5
 end
 -- How far somebody is from the nearest bit of it that is wide enough to come through.
 local function gape(self,p)
@@ -512,13 +530,20 @@ function enter.Roof(self)
 	ask(self,"actor","roof","ClimbHatch")
 	show(self,"At","ClimbHatch")
 end
-local function grace(self,id) return Rules.window(id,self.size,self.tries,climbed(self)) end
+local function grace(self,id) return Rules.window(id,self.size,self.tries,climbed(self),not self.learnt[id]) end
+-- Which of them nobody has mended yet, for whoever has to sound as long as there is.
+local function fresh(self)
+	local out={}
+	for _,id in BREAKS do if not self.learnt[id] then table.insert(out,id) end end
+	show(self,"Fresh",table.concat(out," "))
+end
 local function ruin(self,id)
 	-- An interrupted pass stays over even after the hand is mended.
 	if self.portrait and self.portrait>0 then
 		self.portrait=0
 		show(self,"Portrait",false)
 	end
+	fresh(self)
 	self.broken[id]={left=grace(self,id)}
 	lay(self,id,0)
 	ask(self,"actor","strike",id)
@@ -532,6 +557,9 @@ end
 local function mend(self,id,p)
 	if not self.broken[id] then return end
 	self.broken[id]=nil
+	self.learnt[id]=true
+	-- Two brakes, and one of them is like the other.
+	if id=="ClimbBrakeL" or id=="ClimbBrakeR" then self.learnt.ClimbBrakeL,self.learnt.ClimbBrakeR=true,true end
 	if id=="ClimbHatch" then
 		ask(self,"actor","hatch",false)
 		ask(self,"shell","pose","HatchLid",0)
@@ -737,6 +765,9 @@ function step.Jam(self,dt)
 	grind(self,dt,Rules.Jam*.8)
 	if self.left<=0 then
 		for _,leaf in self.leaves do push(self,leaf,0) end
+		-- Half way. Whoever it has had until now is back in here, and counts from now on.
+		self.half=true
+		self.ctx:returnCrew("Halt")
 		to(self,"Halt")
 	end
 end
@@ -822,10 +853,12 @@ function step.Halt(self,dt,held)
 			ask(self,"actor","hunt",Rules.Out,Rules.Chase)
 		end
 	else
-		ask(self,"actor","hunt",Rules.Back,Rules.Chase)
+		ask(self,"actor","hunt",Rules.Back,if self.ran then Rules.Heels else Rules.Behind)
 		local all=true
 		for _,p in self.ctx.crew do if up(p) and not inside(p) then all=false end end
-		local rate=dt/(Rules.by(Rules.Close,self.size)*self.ease)
+		-- Since when they are all in. He does not reach through a gate that is as good as shut.
+		self.allAt=if all then self.allAt or self.ctx.now else nil
+		local rate=dt/(Rules.by(Rules.Close,self.size)*self.ease*(if self.ran or all then 1 else Rules.Slower))
 		local shut=true
 		for _,id in LEAVES do
 			local leaf=self.leaves[id]
@@ -838,6 +871,7 @@ function step.Halt(self,dt,held)
 		clear(self)
 		if shut then
 			for _,leaf in self.leaves do push(self,leaf,1) letGo(self,leaf.id) end
+			self.ran=true
 			say(self,"ClimbShut",V(0,5,0))
 			ask(self,"actor","door",0,0)
 			leave(self)
@@ -848,6 +882,7 @@ function step.Halt(self,dt,held)
 	-- In here with them, and the lanes behind it. They are not hard to find.
 	local at=self.ctx.hunter and self.ctx.hunter.position
 	if held or not (self.waited or at and Rules.inside(at,-1)) then return end
+	if self.allAt and self.ctx.now-self.allAt<(if self.ran then Rules.Spare else Rules.Spares) then return end
 	self.feed=(self.feed or .5)-dt
 	if self.feed<=0 then
 		self.feed=Rules.Feed
@@ -878,20 +913,14 @@ local function unmake(self,keep)
 	return model
 end
 -- Whoever throws it at the front of the car has thrown it out of the car. Nobody has the time
--- to line it up, and the leaves have not come apart yet for somebody who was quick. Looking at
--- the box it came out of counts. Anywhere else it is an ordinary throw, and it is still in here.
-local function outward(self,p,aim)
-	local at,way=p.root.Position,Rules.Base:VectorToObjectSpace(aim)
-	local flatly=way*FLAT
-	if flatly.Magnitude>.25 and flatly.Unit.Z< -.3 then return true end
-	local reader=Rules.world(where("ClimbReader"))
-	local look=reader-at-Vector3.yAxis*1.48
-	return (reader-at).Magnitude<=self.ctx.rules.Reach+1 and look.Magnitude>.01 and aim:Dot(look.Unit)>.76
-end
+-- to line it up, and the leaves have not come apart yet for somebody who was quick. Rules.outward
+-- says what the front is. Anywhere else it stays in the hand: on the floor in here it is no use
+-- to anybody, and their own screen says which way to turn.
 function Climb:throw(p,aim)
 	local throws=self.ctx.cargo.throws
-	if self.phase~="Pull" or here(p).Z<.5 or not outward(self,p,aim) then return self.ctx.cargo:throw(p,aim) end
-	local ok,why=self.ctx.cargo:throw(p,((Rules.world(Vector3.zero)-p.root.Position)*FLAT).Unit)
+	if self.phase~="Pull" then return self.ctx.cargo:throw(p,aim) end
+	if not Rules.outward(p.root.Position,aim,p.root.CFrame.LookVector) then return false end
+	local ok,why=self.ctx.cargo:throw(p,Rules.toss(p.root.Position))
 	if not ok then return ok,why end
 	-- It meets nothing on the way. Its hands are coming the other way and have the leaves far
 	-- enough apart for something that size.
@@ -922,7 +951,7 @@ local function gone(self,item,pose,speed,slot)
 	item.pose=pose
 	local model=unmake(self,true)
 	self.band,self.lunge="Out",nil
-	self.dive,self.pull,self.worked=Rules.Dive,Rules.PullFrom,0
+	self.dive,self.pull,self.worked,self.outAt=Rules.Dive,Rules.PullFrom,0,self.ctx.now
 	-- From here it is by how many are left to do it.
 	self.size=math.clamp(living(self),1,4)
 	if model then self.dropping={model=model,at=pose.Position,speed=speed,left=2.5} end
@@ -987,11 +1016,25 @@ function enter.Pull(self)
 	front(self,"Shaft")
 	self.speed=Rules.Speed.Pull
 	self.band,self.over,self.risen,self.feed,self.worked="Box",0,0,nil,0
+	-- Once for a crew, and not again after that however often they fall.
+	self.novice,self.met,self.outAt,self.carried=not self.met,true,nil,nil
 	unmake(self)
 	lay(self,"ClimbHoistL",0)
 	lay(self,"ClimbHoistR",0)
 end
+-- What there is to do about the band, in one word, for the line on every screen: "Wait" for the
+-- box, "Box" to take it, "Hand" and whose, "Floor", "Air" on its way, "Out" and up by the cranks.
+local function task(self)
+	if self.phase~="Pull" then return nil,nil end
+	if self.band=="Out" then return "Out",nil end
+	if self.band=="Box" then return if wanted(self,"ClimbReader") then "Box" else "Wait",nil end
+	local item=record(self)
+	if item and item.owner then return "Hand",item.owner.slot end
+	return if item and item.state=="Flight" then "Air" else "Floor",nil
+end
 function step.Pull(self,dt,held)
+	local what,whose=task(self)
+	if what~=self.task or whose~=self.whose then self.task,self.whose,self.ctx.dirty=what,whose,true end
 	if self.over<2.5 then
 		-- Its hands have the leaves, and they do not get them back.
 		self.over+=dt
@@ -999,7 +1042,8 @@ function step.Pull(self,dt,held)
 	end
 	if self.band=="Out" then
 		self.dive=math.max(0,self.dive-dt)
-		self.pull=math.min(1,self.pull+self.worked*Rules.by(Rules.HoistGain,self.size))
+		local won=self.worked*Rules.by(Rules.HoistGain,self.size)
+		self.pull=math.min(1,self.pull+won)
 		local by=self.worked/math.max(dt,1e-6)
 		self.worked=0
 		self.height+=(self.pull-self.height)*math.min(1,dt*5)
@@ -1010,12 +1054,19 @@ function step.Pull(self,dt,held)
 			to(self,"Dawn")
 			return
 		end
-		if self.dive<=0 then self.pull-=Rules.by(Rules.Drain,self.size)/self.ease*dt end
+		-- What hangs on it pulls it down again, but not out of a hand that is turning: for as
+		-- long as there is one on either crank it goes up, if only by a little.
+		if self.dive<=0 then
+			local lost=Rules.by(Rules.Drain,self.size)/self.ease*dt
+			if hung(self,"ClimbHoistL") or hung(self,"ClimbHoistR") then lost=math.min(lost,won*(1-Rules.Least)) end
+			self.pull-=lost
+		end
+		if self.novice and self.ctx.now-(self.outAt or -math.huge)<Rules.First.Hold then self.pull=math.max(self.pull,Rules.PullFrom) end
 		if self.pull<=0 then fall(self,"Arms") end
 		return
 	end
 	self.worked=0
-	local whole=Rules.Climbing*self.ease
+	local whole=if self.novice then Rules.First.Climbing else Rules.Climbing*self.ease
 	if not held then self.risen+=dt end
 	-- He gets over the sill as the gates part. His last step and voice
 	-- take the rest of the opening stroke. Keep the original grab deadline.
@@ -1042,7 +1093,9 @@ function step.Pull(self,dt,held)
 	if self.band~="Box" and p and up(p) then
 		-- It wants the one who has it, and it is quick.
 		if not self.lunge or self.lunge.p~=p then
-			self.lunge={p=p,left=Rules.Lunge*self.ease+dt,post=post(p)}
+			local long=if self.novice then math.max(Rules.First.Lunge,Rules.First.Climbing-self.risen) else Rules.Lunge*self.ease
+			self.lunge={p=p,left=long+dt,post=post(p)}
+			self.carried=true
 		end
 		self.lunge.left-=dt
 		if self.lunge.left<=-self.lunge.post and fair(self,p) then
@@ -1053,6 +1106,11 @@ function step.Pull(self,dt,held)
 		return
 	end
 	self.lunge=nil
+	if self.carried then
+		-- It is out of their hand and in here. Whoever goes for it is let.
+		self.carried=nil
+		self.feed=math.max(self.feed or 0,Rules.Dropped)
+	end
 	if self.risen<whole or item and item.state=="Flight" then return end
 	self.feed=(self.feed or .6)-dt
 	if self.feed<=0 then
@@ -1237,7 +1295,6 @@ function Climb:begin(first)
 	show(self,"At","")
 	-- It has gone into the box by itself.
 	ask(self,"shell","pose","Band",1)
-	self.height=Rules.Height.Jolt
 	to(self,"Jolt")
 	if not first then self.left=Rules.JoltAgain end
 end
@@ -1296,7 +1353,7 @@ end
 function Climb:save()
 	if not self.reached then return nil end
 	-- One that has just been lost is one more behind them.
-	return "tries="..(self.tries+(if self.on and self.ctx.phase=="Lost" then 1 else 0))
+	return "tries="..(self.tries+(if self.on and self.ctx.phase=="Lost" then 1 else 0))..(if self.half then " half=1" else "")..(if self.met then " pull" else "")
 end
 
 -- The start of an attempt, and the start of every act before it. Whoever has been
@@ -1305,7 +1362,9 @@ function Climb:stage(act)
 	local ctx=self.ctx
 	local text=ctx.night.kept.Climb
 	self.reached=text~=nil
+	self.met=text~=nil and string.find(text,"pull",1,true)~=nil
 	self.tries=math.clamp(tonumber(string.match(text or "","tries=(%d+)")) or 0,0,999)
+	self.half=string.find(text or "","half=1",1,true)~=nil
 	self:raise()
 	if act==6 and self.reached and not self.on and ctx.world:GetAttribute("Climb")~=false then self:begin(false)
 	elseif not self.on and self.standing then park(self) end
@@ -1374,7 +1433,8 @@ function Climb:snapshot()
 	if not self.on then return nil end
 	-- at is where it is, or where it is going, by name. since is when this stage began, and
 	-- height is what the needle said then. Nothing here moves by itself.
-	return {stage=self.phase,next=self.next,tries=self.tries,cables=self.cables,broken=listed(self),
+	local what,whose=task(self)
+	return {task=what,by=whose,stage=self.phase,next=self.next,tries=self.tries,cables=self.cables,broken=listed(self),
 		at=self.shown.At or "",since=self.began,height=math.floor(self.from*1000+.5)/1000,whole=if self.phase=="Rise" then self.whole else nil}
 end
 

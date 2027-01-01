@@ -223,7 +223,10 @@ Lens.Haul={
 }
 -- How long before they can see anything it all stops.
 Lens.Hush=.40
-local TYPED,HELD=.95,3.95
+local TYPED,HELD=.95,4.6
+-- How long somebody who has died has the black and the two sentences, before the helmet of a
+-- friend.
+local READ=5
 
 -- One line on the black, in the hand that writes the rest of it.
 local function line(self,words,shown)
@@ -244,7 +247,7 @@ local function line(self,words,shown)
 		t=U.type(gui,"Line",U.typed,math.round(27*(ctx.settings.scale or 1)),U.paper,0,0,0,0,true)
 		t.AnchorPoint=Vector2.new(.5,.5)
 		t.Position=UDim2.fromScale(.5,.5)
-		t.Size=UDim2.fromScale(.86,.2)
+		t.Size=UDim2.fromScale(.86,.5)
 		t.TextWrapped=true
 		t.TextTruncate=Enum.TextTruncate.None
 		self.reason=t
@@ -252,12 +255,13 @@ local function line(self,words,shown)
 	if t.Text~=words then t.Text=words end
 	if t.MaxVisibleGraphemes~=shown then t.MaxVisibleGraphemes=shown end
 end
--- The sentence the end of a run would have had for it.
-local function verdict(cause)
+-- The sentence the end of a run would have had for it, and what to do the next time.
+local function verdict(ctx,cause)
 	local ok,words=pcall(function()
-		return require(script.Parent.BookPages).verdict({won=false,count=1,aboard=0,reason="Crew down",cause=cause})
+		local pages=require(script.Parent.BookPages)
+		return pages.verdict({won=false,count=1,aboard=0,reason="Crew down",cause=cause}).."\n\n"..pages.advice(cause,ctx)
 	end)
-	return if ok and type(words)=="string" then words else "It heard you."
+	return if ok and type(words)=="string" then words else "He heard you."
 end
 
 local function finish(self)
@@ -511,8 +515,8 @@ local function hauled(self,wake,t,open,camera)
 		end
 	end
 	if t<TYPED or t>=math.min(HELD,open-.25) then line(self,nil) return end
-	if not wake.words then wake.words=verdict(self.ctx.me and self.ctx.me.cause) end
-	line(self,wake.words,if self.ctx.settings.reduced then -1 else math.floor((t-TYPED)*21)+1)
+	if not wake.words then wake.words=verdict(self.ctx,self.ctx.me and self.ctx.me.cause) end
+	line(self,wake.words,if self.ctx.settings.reduced then -1 else math.floor((t-TYPED)*42)+1)
 end
 
 -- p.waking is the second on the shift's clock at which they are theirs again.
@@ -686,13 +690,13 @@ local function watch(self,death)
 		self.deadAt=death.at
 		self.let=nil
 		finish(self)
-		if ctx.veil then ctx.veil:cut(1,4) end
+		if ctx.veil then ctx.veil:cut(1,READ+1.4) end
 		if ctx.mode and ctx.mode()=="Touch" then
 			self.tap=game:GetService("UserInputService").TouchTap:Connect(function(_,used) if not used then ctx.nextHelmet=true end end)
 		end
 	end
-	if age<2.6 then
-		line(self,verdict(death.cause),math.max(0,math.floor((age-.16)*19)))
+	if age<READ then
+		line(self,verdict(ctx,death.cause),math.max(0,math.floor((age-.16)*42)))
 		ctx.biteCamera=true
 		return
 	end

@@ -17,7 +17,7 @@ end
 -- A movement, lamp, breath or torch edge can replace just its own fields. Any
 -- other change, including removal of an optional value, still replaces the row.
 local control={lamp=true,lampSeq=true,sprint=true,crouch=true,breath=true,air=true,airAt=true,airTo=true,
-	winded=true,cell=true,cellAt=true,winding=true,struggle=true,level=true}
+	winded=true,wind=true,windAt=true,gait=true,push=true,cell=true,cellAt=true,winding=true,struggle=true,level=true,hunted=true}
 local function crewUpdate(row,prior)
 	if not prior then return row end
 	local short

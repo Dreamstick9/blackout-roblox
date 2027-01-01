@@ -14,7 +14,7 @@ BLACKOUT is a slow, dark stealth horror game on Roblox for 1 to 4 players. Go do
 
 ## What is in here
 
-The game's code, written in Luau, as it was on 31 December 2026.
+The game's code, written in Luau, as it was on 1 January 2027, after the first real players had told us where they got lost.
 
 | Folder | What it does |
 |---|---|

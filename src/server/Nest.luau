@@ -396,7 +396,7 @@ local function buckle(self)
 	self.strap={i=i,at=from,long=slot.Length/slot.Sections}
 	local pace=if complete(self) then STONE else 1
 	ctx.haul:add(h.Name,{solver="Trace",part=h,at=from*slot.Length,bend=0,seconds=thing.seconds*pace,hurried=thing.hurried*pace,
-		label="Undo buckle",hands=1,
+		label="Undo buckle",hands=1,steps=#self.straps,step=i,
 		can=function(p)
 			-- Nobody needs telling why.
 			if self.phase~="Asleep" or clasping(self) then return false end
@@ -619,6 +619,8 @@ function Nest:begin(t,solo)
 	t.handle:SetAttribute("Proof",false)
 	ctx.haul:add(t.id,{solver="Slide",part=t.handle,at=0,catch=t.row.catch,hands=1,
 		ends=solo==true,label=if solo then t.row.label else t.row.label.." and hold",
+		gauge=if solo then nil else function(row) return row.at/.8 end,
+		why=if solo then nil else function(row) return if row.at>=.8 then "quiet for as long as you hold it" else nil end,
 		onEvent=function(_,name,p)
 			-- It goes down the pipes as well.
 			if (name=="scrape" or name=="yank") and ctx.now>t.loudAt then
@@ -1389,7 +1391,7 @@ local function feet(self,dt,now)
 			self:stirBy(worth*math.min(if self:safe() then HUSHED else 1,if self.away then ELSEWHERE else 1),"Step",p)
 		end
 		-- What it does not cover, it hears, as long as it goes on.
-		if not p.breath and (p.root.Position-self.wrist.Position).Magnitude<CLOSE and not covered(self) and not self:under(now,GRACE) then
+		if not ctx.rules.quiet(p,now) and (p.root.Position-self.wrist.Position).Magnitude<CLOSE and not covered(self) and not self:under(now,GRACE) then
 			self:stirBy(LUNGS*dt*(if p.winded then WINDED else 1)*(if self.turn then 2 else 1),"Breath",p)
 		end
 		-- Glass is glass, however slowly.

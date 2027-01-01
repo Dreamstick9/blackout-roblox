@@ -629,7 +629,8 @@ end
 local function window(self,name)
 	local rules=self.rules
 	local from,to=rules.Height.Roof,rules.Height.Jam
-	return rules.window(name,self.crew or 1,fact(self,"Tries") or 0,((fact(self,"Height") or 0)-from)/(to-from))
+	return rules.window(name,self.crew or 1,fact(self,"Tries") or 0,((fact(self,"Height") or 0)-from)/(to-from),
+		string.find(tostring(fact(self,"Fresh") or ""),name,1,true)~=nil)
 end
 -- Off the handle a hand holds, or off the metal it is holding.
 local function reading(self,name,key)

@@ -10,8 +10,20 @@ local Contracts = {
 	Walk=14,Sprint=21,Carry=10,Crouch=7,Down=4,Drag=8,GlassCrouch=5,
 	NudgeHold=.35,
 	-- Breath, wind and light. The client extrapolates these from edges.
-	Air=8, AirGain=.9, AirWith=3, Forgive=.2, Beside=14, SprintAir=5.5, SprintGain=.55, WindedUntil=.4,
-	CellLife=95, WindTime=2.6, WindBeat=.5,
+	-- Lungs let go of before they are empty are silent for Rest seconds and fill at AirWith
+	-- for as long. Nobody has to wait for its breath to do that.
+	Air=8, AirGain=.9, AirWith=3, Rest=2, Forgive=.2, Beside=14,
+	-- Legs. SprintAir is how many seconds somebody runs for from rested, in any act. A moment
+	-- after they stop, SprintPause, it starts to come back: all of it in SprintWalk seconds on
+	-- the move, and in SprintStill standing or low. Letting go short of empty costs nothing
+	-- more. Run right down, they walk until WindedUntil of it is there again. With that thing
+	-- after them there is SprintPush more, once, as the last PushAt of it goes.
+	SprintAir=9.5, SprintPause=.5, SprintWalk=6, SprintStill=4, WindedUntil=.25, SprintPush=1.5, PushAt=1,
+	-- A full charge is five minutes of light. A torch is for walking by, not a clock.
+	CellLife=300, WindTime=2.6, WindBeat=.5,
+	-- How wide and how far a good torch carries. Who is asked whether somebody can see a
+	-- thing by their torch has to ask with the same numbers the light is drawn with.
+	Beam=table.freeze({Angle=62,Range=75}),
 	Blows=5, FinaleDark=14,
 	-- Range minus route loss must reach Hearing (8) at the creature's ear.
 	Noise=table.freeze({
@@ -50,9 +62,10 @@ local Contracts = {
 			Reagent=table.freeze({seconds=1.2,hurried=.6}),
 			RackPump=table.freeze({seconds=1.2,hurried=.5,stroke=true}),
 			-- Both of these are for a gain of 1. Alone the great wheel has a third of that and
-			-- the fan four fifths, which makes 20 and 9.5 a third, and 10 and 5.
-			Crank=table.freeze({seconds=20,hurried=9.5}),
-			Fan=table.freeze({seconds=24,hurried=12}),
+			-- the fan five sixths, which makes 8 and 4 a third for either of them. Nothing that is
+			-- only turning takes one pair of hands longer than 25 seconds in all.
+			Crank=table.freeze({seconds=8,hurried=4}),
+			Fan=table.freeze({seconds=20,hurried=10}),
 			Climb=table.freeze({seconds=.4,hurried=.4,laps=1.9,rush=true}),
 			ClimbHatch=table.freeze({seconds=1,hurried=1,rush=true}),
 		}),
@@ -136,12 +149,11 @@ function Contracts.pace(p: any, climbing: boolean, boosting: boolean, velocity: 
 	if p.sprint and not p.winded and (velocity.Magnitude<1 or look:Dot(velocity.Unit)>.08) then return Contracts.Sprint end
 	return if p.hand and not climbing then Contracts.Carry else Contracts.Walk
 end
--- late is any act after the first, where catching their breath costs the ground won in a full
--- sprint. brush is what running into that thing leaves them for a moment, if anything.
-function Contracts.wanted(p: any, climbing: boolean, boosting: boolean, late: boolean, brush: number?,
+-- brush is what running into that thing leaves them for a moment, if anything. Nothing else is
+-- slower than a walk, and being out of breath is a walk in every act.
+function Contracts.wanted(p: any, climbing: boolean, boosting: boolean, brush: number?,
 	velocity: Vector3, look: Vector3): number
 	local want=Contracts.pace(p,climbing,boosting,velocity,look)
-	if p.winded and not boosting and late then want=math.min(want,8) end
 	return if brush then math.min(want,brush) else want
 end
 -- Into a run and out of one again takes a moment. Nothing else does.
@@ -150,6 +162,46 @@ function Contracts.ramp(speed: number, want: number, dt: number): number
 		return speed+math.clamp(want-speed,-dt*40,dt*35)
 	end
 	return want
+end
+-- What the legs are doing. speed is how fast they may go and moving is how fast they do go. Any
+-- part of a second over a walk is a run, so short presses are not a cheaper way to run.
+function Contracts.gait(speed: number, moving: number, low: boolean): string
+	if moving<1.5 then return "Still" end
+	return if speed>Contracts.Walk+.05 then "Run" elseif low then "Still" else "Walk"
+end
+-- One step of somebody's legs. The server counts by this, and their own machine draws and walks
+-- by it from the moment the key goes down. chased is for the server alone to say.
+export type Legs = {wind:number, rest:number, winded:boolean, push:boolean}
+function Contracts.tire(legs: Legs, dt: number, gait: string, chased: boolean)
+	local full=Contracts.SprintAir
+	local wind=legs.wind
+	if gait=="Run" then
+		legs.rest=Contracts.SprintPause
+		if legs.winded then wind=0
+		else
+			wind-=dt
+			if chased and not legs.push and wind<=Contracts.PushAt then
+				legs.push=true
+				wind=math.max(0,wind)+Contracts.SprintPush
+			elseif wind<=0 then wind,legs.winded=0,true end
+		end
+	else
+		local over=math.max(0,dt-legs.rest)
+		legs.rest=math.max(0,legs.rest-dt)
+		wind=math.min(full,wind+over*full/(if gait=="Still" then Contracts.SprintStill else Contracts.SprintWalk))
+		if legs.winded and wind>=full*Contracts.WindedUntil then legs.winded=false end
+		-- There is another one in them once all of it is back and nothing is after them.
+		if wind>=full and not chased then legs.push=false end
+	end
+	legs.wind=wind
+end
+-- The same from an edge in a row. windAt is when it began to go, or begins to come back.
+type Spent = {wind:number?, windAt:number?, gait:string?}
+function Contracts.windLeft(row: Spent, now: number): number
+	local full=Contracts.SprintAir
+	local wind,since=row.wind or full,math.max(0,now-(row.windAt or 0))
+	if row.gait=="Run" then return math.max(0,wind-since) end
+	return math.min(full,wind+since*full/(if row.gait=="Still" then Contracts.SprintStill else Contracts.SprintWalk))
 end
 -- Level hands can go down slowly, and so can hands on something fixed. busy is a hold of any
 -- other kind.
@@ -176,8 +228,8 @@ function Contracts.needsFreeHands(kind: string, life: string?, key: string?, han
 end
 -- One reading of an edge for both ends of the wire. Seconds of breath left,
 -- then torch charge from 0 to 1, at the given attempt time.
--- airTo is when its out-breath ends, for somebody who let go of theirs inside
--- it. Until then the air comes back at AirWith, and at the ordinary pace after.
+-- airTo is when the quiet after letting go is over. Until then nobody hears them, the air
+-- comes back at AirWith, and at the ordinary pace after.
 type Lungs = {breath:boolean?, air:number?, airAt:number?, airTo:number?}
 function Contracts.airLeft(row: Lungs, now: number): number
 	local from=row.airAt or 0
@@ -195,10 +247,22 @@ function Contracts.outLeft(since: number, cycle: number, out: number): number
 	if t<=slack then return slack-t end
 	return if t>=cycle-out-slack then cycle-t+slack else 0
 end
--- The row after somebody lets go, with `left` from outLeft. Both ends of the
--- wire write this one down, so the lungs on the screen are the ones that count.
+-- How long letting go is silent: as long as it takes to fill up again, and Rest at the
+-- most. A tap is worth nothing, because there is nothing to fill. `left` is from outLeft, and
+-- can only make it longer.
+function Contracts.restFor(air: number, left: number): number
+	return math.max(left,math.min(Contracts.Rest,(Contracts.Air-air)/Contracts.AirWith))
+end
+-- Nobody hears lungs that are held, or that have just been let go of in time.
+function Contracts.quiet(row: Lungs, now: number): boolean
+	return row.breath==true or (row.airTo or 0)>now
+end
+-- The row after somebody lets go. Both ends of the wire write this one down, so the lungs on
+-- the screen are the ones that count.
 function Contracts.letGo(row: Lungs, now: number, left: number): Lungs
-	return {breath=false,air=Contracts.airLeft(row,now),airAt=now,airTo=if left>0 then now+left else 0}
+	local air=Contracts.airLeft(row,now)
+	local rest=Contracts.restFor(air,left)
+	return {breath=false,air=air,airAt=now,airTo=if rest>0 then now+rest else 0}
 end
 type Torch = {lamp:boolean?, winding:boolean?, cell:number?, cellAt:number?, torch:string?}
 function Contracts.cellLeft(row: Torch, now: number): number

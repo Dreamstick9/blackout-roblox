@@ -13,6 +13,11 @@ local keyGreen,keyAmber=RGB(103,163,115),RGB(182,112,37)
 -- only ever the sign of a room that is safe.
 local EMBER,MOSS,LENS=RGB(150,92,38),RGB(52,82,58),V(.58,.55,1)
 local FLAG=RGB(54,90,58)
+-- A third more light in the whole building than it was built with, and every step of Brightness
+-- in the settings on top of it. In stops, so that what is black stays black and what is a shape
+-- becomes a thing. The lift has a light of its own, and only the setting reaches that.
+local LIFT,STEP=.4,.35
+World.Lift,World.Step=LIFT,STEP
 local function ease(t) t=math.clamp(t,0,1) return t*t*(3-2*t) end
 local function tint(part,on,color,off)
 	if not part then return end
@@ -605,8 +610,15 @@ function World:expose(s,dt)
 			offset=-.17*ease(self.iris/.28)*math.exp(-self.iris/1.35)+.03*ease((self.shade-2)/6)
 		end
 	else self.lit=nil end
+	local ctx=self.ctx
+	local lift=if s.phase=="Active" and s.night and not (ctx.climb and ctx.climb.on or ctx.climbLight and ctx.climbLight.on) then LIFT else 0
+	-- Into a shift and into the lift it comes on slower than anybody can see.
+	self.lifted=if self.lifted==nil or s.phase~="Active" or self.raised~=s.epoch then lift
+		else self.lifted+math.clamp(lift-self.lifted,-.25*dt,.25*dt)
+	self.raised=s.epoch
+	local own=STEP*math.clamp(ctx.settings.brightness or 0,-1,2)
 	-- And whatever has just been let in on them from outside.
-	self.ev=self.baseEV+offset+(self.ctx.glare or 0)
+	self.ev=self.baseEV+self.lifted+own+offset+(ctx.glare or 0)
 	local now=self.lighting.ExposureCompensation
 	if math.abs(now-self.ev)>.0015 or offset==0 and not self.ctx.glare and now~=self.ev then
 		self.lighting.ExposureCompensation=self.ev

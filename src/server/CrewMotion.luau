@@ -361,7 +361,8 @@ end
 function Motion:freshLungs(p)
 	local rules=self.ctx.rules
 	p.breath,p.air,p.airAt,p.airLock,p.racing=false,rules.Air,0,0,false
-	p.wind,p.windAt,p.winded=rules.SprintAir,0,false
+	p.wind,p.windAt,p.winded,p.rest,p.push=rules.SprintAir,0,false,0,false
+	p.legs={wind=p.wind,at=0,gait="Still"}
 	p.paceOf,p.paceAt,p.going=nil,nil,0
 end
 
@@ -388,8 +389,17 @@ local function chorus(c,p)
 	return math.min(range,loud.WalkMost)
 end
 
+-- That thing is after this one. Whoever it has noticed is told twice a second while it lasts,
+-- and that is what this goes by.
+local ALARM=.8
+local function chased(p,now) return p.nextAlarm~=nil and now<p.nextAlarm+ALARM end
+local function rested(p,now)
+	p.wind,p.windAt,p.rest,p.push=Rules.SprintAir,now,0,false
+	if p.legs.wind~=p.wind or p.legs.gait=="Run" then p.legs={wind=p.wind,at=now,gait="Still"} end
+end
 -- Lungs and legs share the shift clock. Only edges reach the wire: the air
--- left at the moment a breath was taken or let go, and being winded.
+-- left at the moment a breath was taken or let go, and how much running was left in
+-- them when they set off, pulled up, ran dry or found a little more.
 function Motion:body(p)
 	local c=self.ctx
 	local now=c.now
@@ -397,7 +407,7 @@ function Motion:body(p)
 	if c.climbing then
 		-- Up there nobody holds their breath, and nobody runs out of it.
 		if p.breath then self:breathe(p,false) end
-		p.wind,p.windAt=Rules.SprintAir,now
+		rested(p,now)
 		if p.winded then p.winded=false c.dirty=true end
 		return
 	end
@@ -421,24 +431,23 @@ function Motion:body(p)
 	p.stepRange=chorus(c,p)
 	local dt=math.max(0,now-(p.windAt or now))
 	p.windAt=now
-	local full=Rules.SprintAir
-	if p.boosting then p.wind=full
-	elseif p.sprint and not p.winded and p.life=="Up" and p.speed>16 and speed>16 then p.wind=math.max(0,(p.wind or full)-dt)
-	else p.wind=math.min(full,(p.wind or full)+Rules.SprintGain*dt) end
-	-- Leave enough in reserve for a dodge, not another corridor. A held
-	-- breath can mask the gasp at the usual cost of racing on that air.
-	local late=c.night and (c.night.act or 1)>1
-	local spent=late and full*.4 or 0
-	local rested=late and .85 or Rules.WindedUntil
-	local winded=if p.winded then p.wind<rested*full else p.wind<=spent
-	if winded~=(p.winded==true) then
-		p.winded=winded
-		if late and winded and not p.breath and now>=(p.airLock or 0) then
-			c.emit("Gasp",p.root.Position,tostring(p.slot))
-			c.noise(p.root.Position,70,"Gasp",p.slot)
+	-- It is the same in every act, and there is nothing in it that is not on their screen. Running
+	-- is heard as it always was. Being out of breath is the panting, and that is all it is.
+	local winded,push=p.winded==true,p.push==true
+	if p.boosting then
+		rested(p,now)
+		p.winded=false
+	else
+		local gait=Rules.gait(p.speed,speed,p.crouch==true or p.hide~=nil)
+		Rules.tire(p,dt,gait,chased(p,now))
+		local legs=p.legs
+		local edge=p.winded~=winded or p.push~=push or (gait=="Run")~=(legs.gait=="Run")
+		if edge or gait~=legs.gait and p.wind<Rules.SprintAir then
+			p.legs={wind=p.wind,at=if gait=="Run" then now else now+p.rest,gait=gait}
+			if edge then c.dirty=true end
 		end
-		c.dirty=true
 	end
+	if p.winded~=winded then c.dirty=true end
 end
 
 function Motion:step(p,dt)
@@ -466,7 +475,7 @@ function Motion:step(p,dt)
 		slowed = if c.now-brush.at < .32 then Rules.Crouch else Rules.Walk
 	end
 	local desired=if c.phase=="Active" and not c.paused and not p.rejoining then Rules.wanted(p,c.climbing==true,
-		p.boosting,c.night~=nil and (c.night.act or 1)>1,slowed,root.AssemblyLinearVelocity*flat,root.CFrame.LookVector) else 0
+		p.boosting,slowed,root.AssemblyLinearVelocity*flat,root.CFrame.LookVector) else 0
 	p.speed=Rules.ramp(p.speed,desired,dt)
 	tell(p,"Brush",slowed)
 	tell(p,"Pace",desired)

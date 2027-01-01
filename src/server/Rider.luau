@@ -49,10 +49,13 @@ local HEARD,DROP,STAND,BACK=1.5,.34,5,20
 local GOES,TOUCH,NIGH={2,3.2},2.5,7
 -- Lamps: further from the car than this he makes for a door. Otherwise he is up again in CLIMB.
 local FAR,CLIMB,HIGH=24,2,11
--- Nest can stop the wheel for good. Allow one last pump interval in
--- that case so a lit bay without a working feed cannot hold them forever.
-local COAST=45
-local GIVE,TIMES,BEAT=150,3,20
+-- GIVE seconds of a gate that will not shut is as long as anybody stays for it. In the light
+-- that is all there is to do about him, and the screen tells them to wait: it is no longer
+-- there than in the dark, whatever the pumps are doing.
+local GIVE,TIMES,BEAT=60,3,20
+-- With a hand on the gate and nothing else to be done about him, which is in the light, it is this
+-- long. A minute of it is a minute of looking at a gate.
+local SOON=20
 -- Beside the car, in its own frame: which way it opens is -Z.
 local SPOTS={V(11.8,0,-11),V(-11.8,0,-11),V(4,0,-13.5),V(-5,0,-13.5)}
 local CHAIN,SHAKE,RATTLES,EVERY="RiderChain",.4,6,2.1
@@ -619,8 +622,7 @@ end
 function steps.Roof(self)
 	local c=self.ctx
 	local now,dark=c.now,not lit(c)
-	local stopped=c.night.pumpAt==math.huge and self.stuck>=GIVE+COAST
-	if self.stuck>=GIVE and (dark or c.night.pumps.on) or stopped or self.falls>=TIMES then
+	if self.stuck>=(if c.grid:ward("L09") then SOON else GIVE) or self.falls>=TIMES then
 		self:leave("Had enough")
 		return
 	end

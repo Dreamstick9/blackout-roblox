@@ -97,7 +97,7 @@ local VANE,FAN="Return","Fan"
 local TRUE,SETTLE=.002,1.2
 local KNOCK=40
 -- A drum nobody has greased for anybody's convenience. More hands, more iron.
-local STIFF={.8,.7,.6,.5}
+local STIFF={.84,.8,.8,.8}
 local CLANG=66
 local RING,RINGS=6,8
 -- Where somebody left the clock, if nobody has ever picked it up.
@@ -477,6 +477,7 @@ local function setChain(self)
 		part:SetAttribute("Slack",SLACK)
 		ctx.haul:add("WinchChain",{solver="Slide",part=part,at=1-SLACK,catch=false,ends=false,share=SLACK,
 			seconds=TAKEN,hurried=TAKEN,label="Feel the chain",room=ROOM,can=can,
+			why=function() return "the gate is up: when he is inside, pull the pin","Winch",true end,
 			onMove=function(row) row.loud,row.sound=0,nil end})
 		return
 	end
@@ -645,6 +646,8 @@ function tighten(self)
 	self.worked,self.tug,self.movedAt,self.easeAt=0,0,0,0
 	local row=ctx.haul:add("WinchChain",{solver="Spin",dial=true,wrap=true,part=part,at=0,seconds=ARM,hurried=HASTE,
 		label="Tighten chain",room=ROOM,can=function(p) return here(self,p),"Leave it" end,
+		gauge=function() return self.left/self.total end,
+		why=function() return if self.left>=self.most-.01 then "it is tight: it gets loose when he hits it" else nil end,
 		onMove=function(row)
 			local gone=(row.at-self.worked)%1
 			self.worked=row.at
@@ -854,6 +857,7 @@ local function holding(self,dt,now)
 end
 
 -- The bait ----------------------------------------------------------------------------------------
+local baited
 local function clock(self)
 	local records=self.ctx.cargo.records
 	return records and (records.Clock or self.clockId and records[self.clockId])
@@ -1278,6 +1282,19 @@ function Cage:heardClock(point)
 	entice(self,self.ctx.now)
 end
 
+-- What there is in there to bring him, for whoever is to be told what comes next: Set while he
+-- is on his way, or in it, or the clock in there is going to ring, and Spent once all of that
+-- has been over for two seconds and the clock still stands there.
+function baited(self)
+	if self.phase~="Open" then return nil end
+	if self.lure or self.sense=="In" or self.sense=="Under" then self.spentAt=nil return "Set" end
+	local item=clock(self)
+	if not item or item.owner or not self:inside(item.pose.Position,.4) then self.spentAt=nil return nil end
+	local search=self.ctx.night.search
+	if self.bell or search and search.bell then self.spentAt=nil return "Set" end
+	self.spentAt=self.spentAt or self.ctx.now
+	return if self.ctx.now-self.spentAt<2 then "Set" else "Spent"
+end
 local function bait(self,now)
 	local ctx=self.ctx
 	local ringing=bell(self,now)
@@ -1316,6 +1333,12 @@ local function setVane(self,at)
 	handle:SetAttribute("Sweet",self.sweet)
 	self.trueAt=nil
 	ctx.haul:add(VANE,{solver="Spin",dial=true,part=handle,at=at,wrap=true,found=self.sweet,label="Turn red wheel",room="L04",
+		-- A hand that stays on it gets there, in a hurry as well. It goes past once at the most.
+		stay=true,
+		why=function(row)
+			if self.phase=="Held" or self.draught=="loose" or off(row.at,self.sweet)>TRUE then return nil end
+			return "he turns it back: shut him in the cage first",if ctx.handles.WinchChain then "WinchChain" else nil,true
+		end,
 		can=function(p) return here(self,p),"It stays there" end})
 end
 
@@ -1446,14 +1469,19 @@ local function setFan(self)
 		ctx.night:fact("fan",p and p.slot)
 	end
 	local gain=STIFF[standing(ctx)]
+	-- From the moment that it stops until somebody has pulled it out.
+	local function why()
+		if ctx.night.kept.Rag=="stuck" then return "something is stuck in it: pull it out","Rag",true end
+		return nil
+	end
 	local wheel=optional("Flywheel")
 	if wheel and wheel.drum then
-		local ok,drum=pcall(wheel.drum,ctx,FAN,{at=self.turned/3,gain=gain,label="Turn fan",room="L06",can=can,
+		local ok,drum=pcall(wheel.drum,ctx,FAN,{at=self.turned/3,gain=gain,label="Turn fan",room="L06",can=can,why=why,
 			onThird=function(_,n,p) third(n,p) end,onDone=function(d,p) done(p or d.last) end})
 		if ok then self.drum=drum return end
 		warn("[BLACKOUT] Fan / "..tostring(drum))
 	end
-	ctx.haul:add(FAN,{solver="Spin",part=handle,at=self.turned/3,gain=gain,hum=50,label="Turn fan",room="L06",can=can,
+	ctx.haul:add(FAN,{solver="Spin",part=handle,at=self.turned/3,gain=gain,hum=50,label="Turn fan",room="L06",can=can,why=why,
 		onEvent=function(row,name,p) if name=="ratchet" then third(row.state.stage,p) end end,
 		onDone=function(_,p) done(p) end})
 end
@@ -1526,6 +1554,7 @@ local function cloth(self,now)
 		-- can() only guards a new grip. Release both hands and brake the drum.
 		brake(ctx,row)
 		ctx.haul:set(FAN,RAG)
+		ctx.haul:tell(FAN,"something is stuck in it: pull it out","Rag")
 		ctx.emit("FanStuck",if row.part then row.part.CFrame.Position else CLOTH)
 		ctx.trace("Cage","Something is stuck in the fan")
 		ctx.night:progress()
@@ -1866,6 +1895,8 @@ function Cage:tick(dt)
 	air(self,now)
 	if self.drum then self.drum:tick(dt) end
 	cloth(self,now)
+	local state=baited(self)
+	if state~=self.baitWas then self.baitWas,ctx.dirty=state,true end
 end
 
 local function ms(n) return math.round(n*1000)/1000 end
@@ -1873,7 +1904,7 @@ local function ms(n) return math.round(n*1000)/1000 end
 function Cage:snapshot()
 	if self.phase=="Idle" and self.h==1 then return nil end
 	local held=self.phase=="Held"
-	return {phase=self.phase,at=ms(self.at),from=ms(self.from or self.h),bent=self.bent or nil,
+	return {phase=self.phase,at=ms(self.at),from=ms(self.from or self.h),bent=self.bent or nil,clock=baited(self),
 		backdraught=self.draught=="loose" or nil,
 		teeth=if held and self.teeth>0 then self.teeth else nil,
 		stage=if held then self.grade else nil,total=if held then self.total else nil}

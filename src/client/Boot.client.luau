@@ -115,11 +115,12 @@ local function mode()
 		elseif preference==Enum.PreferredInput.Gamepad then "Gamepad" else "Keyboard"
 end
 ctx={shared=link.shared,world=world,player=player,gui=gui,mode=mode,rules=require(link.rules),touch=touch,
-	-- The building, the body and the sound do the telling. The task guide,
+	-- The building, the body and the sound do the telling, and one line in the corner says
+	-- what to do. That one is on until somebody puts it out. The task guide,
 	-- creature captions and edge warning are options, off until asked for.
 	settings={latch=mode()=="Touch",reduced=guiService.ReducedMotionEnabled,subtitles=false,
-		guidance=false,tell=false,speech=true,mic=true,
-		effects=1,ambience=1,radio=1,score=.8,lefty=false,scale=1},
+		guidance=false,tell=false,speech=true,mic=true,goal=true,
+		effects=1,ambience=1,radio=1,score=.8,lefty=false,scale=1,brightness=0},
 	fear=0}
 -- Follow the Roblox preference until the operator chooses another value.
 -- A later platform preference change takes effect on the next frame.
@@ -238,7 +239,7 @@ if link.rims then
 	task.delay(BLACK,function() titled=true end)
 	task.spawn(function()
 		local deadline=os.clock()+10
-		for _,id in {"Veil","HaulView","Eye","NoteView","Title","Dread","Voice","Omens","Traces","HideView","BoardView","NightView","MirrorView"} do
+		for _,id in {"Veil","HaulView","Eye","NoteView","Title","BreathLine","GoalLine","Dread","Voice","Omens","Traces","HideView","BoardView","NightView","MirrorView","CrewTags","ReturnView","WorkGauge"} do
 			if id=="Dread" then titled=true end
 			local module=packageRoot:WaitForChild(id,math.max(.05,deadline-os.clock()))
 			if not module then continue end

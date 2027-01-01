@@ -86,7 +86,7 @@ function Eye.new(ctx)
 	local self=setmetatable({ctx=ctx,walk={phase=0,speed=0},clock=0,
 		-- pitch, yaw, roll, and how fast each is going
 		p=0,w=0,r=0,vp=0,vw=0,vr=0,dip=0,vd=0,fall=0,
-		lungs=0,chest=1,run=0,amount=0,time=0,length=1,
+		lungs=0,chest=1,run=0,pant=0,amount=0,time=0,length=1,
 		drain=0,low=0,blur=0,seenAt=-99,seen=0,nextGrain=0,shown={},floor={0,0,0,0},floorAt=-99},Eye)
 	local lighting=game:GetService("Lighting")
 	local grade=Instance.new("ColorCorrectionEffect")
@@ -225,7 +225,8 @@ local function lungsOf(self,me,dt)
 	self.chest+=((if held then 0 else 1)-self.chest)*(1-exp(-dt*(if held then 16 else 3)))
 	if self.held and not held then self.vd-=.35+1.1*clamp(1-left/8,0,1) end
 	self.held=held
-	local tense=if me.winded then 1 else .45*(ctx.fear or 0)
+	self.pant+=((if me.winded then 1 else 0)-self.pant)*(1-exp(-dt*4))
+	local tense=max(self.pant,.45*(ctx.fear or 0))
 	self.lungs=(self.lungs+dt*2*pi/(2.4-1.3*tense))%(2*pi)
 	return held,(if held then low else 0),tense
 end
@@ -253,7 +254,9 @@ local function offset(self,me,held,low,tense)
 	local fear=clamp(ctx.fear or 0,0,1)
 	local pace=min(1.5,walk.speed/14)
 	local quiet=if ctx.modal then .3 else 1
-	local big=pace*(1+.75*self.run)*(if me.life=="Down" then 1.5 else 1)*quiet
+	-- A run is faster steps and hardly bigger ones. Five a second at two and a half times the
+	-- height of a walk was not a run, it was a picture with something wrong with it.
+	local big=pace*(1-.1*self.run)*(if me.life=="Down" then 1.5 else 1)*quiet
 	local a,b=sin(walk.phase),cos(2*walk.phase)
 	local x=.026*big*a
 	local y=-.034*big*b+self.dip

@@ -28,6 +28,9 @@ local INK={
 local DARK,NIGHT=RGB(5,6,6),Color3.new()
 -- After a loss: a second of nothing, the reason, the way back in.
 local WORDS,PRESS={[true]=2,[false]=1.1},{[true]=2.8,[false]=1.7}
+-- On the long night the lift goes up again after three seconds, so both sentences are there
+-- nearly at once. GoalLine says them once more when they are back on their feet.
+local SOON,WITH=.45,.3
 
 local function extent(str,size,font)
 	if str=="" then return 0 end
@@ -345,7 +348,7 @@ local function layout(self)
 	else
 		local wide=paper and not note and self.paper~=nil and vp.X>=900 and not small and scale<1.5
 		gutter=if wide then 172*K//1 else 0
-		width=math.min(vp.X-24-gutter,if small and not tall then 616 else math.floor(K*((if paper then 500 else 480)+130*(scale-1))))
+		width=math.min(vp.X-24-gutter,if small and not tall then 616 else math.floor(K*((if page.answers then 620 elseif paper then 500 else 480)+130*(scale-1))))
 		inset=if width<330 then 13 elseif small then 26 elseif paper then 34*K//1 else 22
 		titleSize=if small then 22 else 27*K//1
 		keyTop,titleTop=if small then 2 else 8,if small then 19 else 27
@@ -377,9 +380,11 @@ local function layout(self)
 	elseif mobile then self.lostCall=nil end
 	self.ballot,self.generation=ctx.me.ballot,ctx.me.session
 	local y=if self.grid or compact then 4 elseif small then 5 else 10
-	local function copy(t,str,size,color,gap,join)
+	local function copy(t,str,size,color,gap,join,rich)
 		local lead=if s.copyFont==U.typed then 1.16 else 1
-		local h=math.ceil(Fit.height(str,size,s.copyFont,w-4)*lead)
+		-- Marked text is as tall as the same words in the larger of its two sizes.
+		t.RichText=rich==true
+		local h=math.ceil(Fit.height(if rich then U.plain(str) else str,size,s.copyFont,w-4)*lead)
 		-- Allow 13 em for the longest room and the empty belt. Keep a
 		-- deliberate break if joining would strand a word on its own.
 		if join and w-4>=13*size then
@@ -406,6 +411,14 @@ local function layout(self)
 		-- The page first, then the keys somebody added at the foot of it.
 		copy(self.notes,page.notes,s.copy,ink.rest,space+4)
 		copy(self.copy,page.copy,s.detail,ink.small,space)
+	elseif page.answers then
+		-- The journal. The question small, and the answer as large as anything on the page.
+		local size=math.max(s.copy,s.size)+(if small then 1 else 2)
+		local lines={}
+		for _,pair in page.answers do
+			table.insert(lines,('<font size="%d">%s</font>\n%s'):format(math.max(11,math.round(size*.78)),U.safe(pair[1]),U.safe(pair[2])))
+		end
+		copy(self.copy,table.concat(lines,"\n\n"),size,ink.lit,space+6,nil,true)
 	else
 		copy(self.copy,if self.grid then "" else page.copy,s.copy,textual,if face=="Title" then (if small then 6 else 20) else space,page.emptyBelt)
 	end
@@ -703,11 +716,12 @@ end
 local function reveal(self)
 	if self.settled then return end
 	local since,won=os.clock()-self.openedAt,self.won
-	local t=since-WORDS[won]
+	local night=not won and self.ctx.state.night~=nil
+	local t=since-(if night then SOON else WORDS[won])
 	local length=utf8.len(self.heading) or #self.heading
 	if self.ground.Visible and won then self.ground.BackgroundTransparency=1-math.clamp(since/1.4,0,1) end
 	self.title.MaxVisibleGraphemes=if t<0 then 0 elseif t*32>length then -1 else math.floor(t*32)
-	if t<.95 then self.copy.Visible,self.notes.Visible=false,false end
+	if t<(if night then WITH else .95) then self.copy.Visible,self.notes.Visible=false,false end
 	if t<1.5 then self.docket.root.Visible=false end
 	local open=since>=PRESS[won]
 	if not open then for _,r in self.refs do r.tab.Visible=false end end
@@ -730,9 +744,14 @@ local function hold(self)
 	local goal=1
 	if s.phase=="Active" and not ctx.settings.contrast then
 		if p.lamp then
+			-- As bright as the torch is, and that is all of it until there is a fifth left.
 			local charge=if ctx.rules.cellLeft then ctx.rules.cellLeft(p,ctx.now()) else 1
-			goal=math.clamp(.25+charge*2.4,.25,1)
-		else goal=if s.grid.wards[p.room] then .8 else 0 end
+			goal=math.clamp(.4+charge*3,.4,1)
+		else
+			goal=if s.grid.wards[p.room] then .8 else 0
+			-- An empty one is an ember, and one can still read by it.
+			if not p.hide and ctx.rules.cellLeft and ctx.rules.cellLeft(p,ctx.now())<=0 then goal=math.max(goal,.4) end
+		end
 	end
 	local glow=self.glow or goal
 	glow+=(goal-glow)*math.min(1,(now-(self.glowAt or now))*9)

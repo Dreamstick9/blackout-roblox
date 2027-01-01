@@ -268,6 +268,8 @@ function cues.KnifeGone(self,pos)
 	local room=self.ctx.roomLight
 	local me=self.ctx.me
 	if me and me.room==ROOM and room and room.kit and room.kit.dip then room.kit:dip(.55,.97) end
+	-- And the torch of whoever drove him off. It is the one time that it goes with the rest.
+	if me and me.room==ROOM and self.ctx.torch and self.ctx.torch.cut then self.ctx.torch:cut(.5) end
 	local dread=self.ctx.dread
 	if not dread or not dread.foley or not pos then return end
 	local listener=self.ctx.watching or me

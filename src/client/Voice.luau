@@ -392,7 +392,9 @@ Voice.Plain={
 	fuse1={"plain_fuse1","{room}"},fuse2={"plain_fuse2","{room}"},seat1={"ans_seat1"},seat2={"ans_seat2"},
 	third1={"plain_third1"},third2={"plain_third2"},third3={"plain_third3"},
 	set={"plain_set"},digits={"plain_code","{code}"},code={"plain_code","{code}"},glass={"plain_glass"},rack={"plain_rack"},
-	caged={"plain_caged"},vane={"plain_vane"},fan={"plain_fan"},band={"plain_band"},lift={"plain_lift"},
+	caged={"plain_caged"},vane={"plain_vane"},fan={"plain_fan"},band={"plain_band"},
+	-- plain_lift is not said any more: it told them to breathe along with it, and nobody has to.
+	lift={"ans_lift"},
 }
 for _,id in Voice.Nudges do Voice.Lines[id]=Voice.Lines[id] or {keep=40} end
 for id,row in Voice.Lines do
@@ -3037,6 +3039,25 @@ local function graph(self,dt)
 	end
 end
 
+-- Over a page that they have open, or a note in their hand, these would be letters on letters.
+-- Then there is a dark strip under them, for as long as they are there.
+local PAD,EDGE=14,6
+local function under(self)
+	local ctx,line,strip=self.ctx,self.line,self.strip
+	local on=(ctx.modal~=nil and ctx.modal~=false or ctx.reading==true) and line.t.Visible and ctx.state~=nil and ctx.state.phase=="Active"
+	if not on then if strip and strip.Visible then strip.Visible=false end return end
+	if not strip then
+		strip=U.box(self.gui,"Strip",U.black,0,0,0,0)
+		strip.AnchorPoint,strip.ZIndex=Vector2.new(.5,0),0
+		self.strip=strip
+	end
+	local size=line.t.Size
+	strip.Position=UDim2.fromOffset(line.px,line.py-EDGE)
+	strip.Size=UDim2.fromOffset(size.X.Offset+PAD*2,size.Y.Offset+EDGE*2)
+	strip.BackgroundTransparency=1-.94*min(1,line.alpha/U.rest)
+	strip.Visible=true
+end
+
 local function caption(self,dt)
 	local ctx,line,row=self.ctx,self.line,self.showing
 	local hidden=if row and row.whisper then not ctx.settings.subtitles else ctx.settings.speech==false
@@ -3044,7 +3065,7 @@ local function caption(self,dt)
 		if self.clock>=row.upto then self.showing=nil end
 		row=nil
 	end
-	if not row and not line.want and line.alpha<=0 then return end
+	if not row and not line.want and line.alpha<=0 then under(self) return end
 	if row then
 		local since=self.clock-row.at
 		local typed=if row.stop then row.lead+row.stop elseif since>=row.length then -1 else row.lead+ceil(row.count*clamp(since/row.length,0,1))
@@ -3061,7 +3082,9 @@ local function caption(self,dt)
 	local over=ctx.intro==true or phase=="Won"
 	local mid,lane=w*.5,min(w-48,1040)
 	if touch and not over then
-		local reserve=if h>w and w<520 then 0 else 90
+		-- And the answer to a vote, beside the journal.
+		local vote=ctx.hud and ctx.hud.touch and ctx.hud.touch.tabs and ctx.hud.touch.tabs.Accept
+		local reserve=if h>w and w<520 then 0 elseif vote and vote.Visible then 184 else 90
 		mid=(w+(if ctx.settings.lefty then reserve else -reserve))*.5
 		lane=w-reserve-24
 	end
@@ -3073,9 +3096,10 @@ local function caption(self,dt)
 	elseif touch then
 		-- The thumbs have the bottom of the glass.
 		local feed=ctx.hud and ctx.hud.feed
-		y=(if h>w and w<520 then 109 else 50)+(if feed and feed.t.Visible then feed.t.Size.Y.Offset+4 else 0)
+		y=(if h>w and w<520 then 109 else U.top(ctx,50))+(if feed and feed.t.Visible then feed.t.Size.Y.Offset+4 else 0)
 	else y=h-(if h<480 then 12 else 28)*max(1,ctx.settings.scale)-tall end
 	line:put(floor(mid),floor(y))
+	under(self)
 end
 
 function Voice:step(dt)

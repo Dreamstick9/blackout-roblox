@@ -1054,7 +1054,7 @@ local function track(self,dt,eye,look)
 		-- In view is not seen. Something has to be shining on it.
 		b.dot=dot
 		b.plain=b.hits==0 and dot>.62 and b.distance<70 and b.mode~="Dormant"
-			and (b.distance<13 or b.lit==true or beam and dot>.93 and b.distance<44)
+			and (b.distance<13 or b.lit==true or beam and dot>.89 and b.distance<56)
 		-- He himself, and in the light that is in this hand.
 		b.caught=beam==true and not ctx.watching and b.hits==0 and dot>.93 and b.distance<=60 and b.mode~="Dormant"
 		if b.plain then learn(self,b,true) end
@@ -1283,7 +1283,10 @@ local function body(self,dt,me,threat)
 	local root=avatar and avatar:FindFirstChild("HumanoidRootPart")
 	local speed=if root then (root.AssemblyLinearVelocity*FLAT).Magnitude else 0
 	local run=me.sprint and speed>15
-	self.effort=clamp(self.effort+(if run then dt/5 else -dt/7),0,1)
+	-- As hard as the line says: all the way up when there is nothing left to run with, and as
+	-- long in coming down as that takes to come back.
+	local rules=ctx.rules
+	self.effort=clamp(self.effort+(if run then dt/(rules and rules.SprintAir or 9.5) else -dt/(rules and rules.SprintWalk or 6)),0,1)
 	if me.winded then self.effort=max(self.effort,.78) end
 	if held or not up then
 		if not up then rack:cut("b_breath_fast") rack:cut("b_breath_slow") end

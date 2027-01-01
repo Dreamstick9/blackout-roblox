@@ -83,7 +83,7 @@ local function listen(self,key,now)
 		elseif key.kind=="Reyes" and ctx.voice then
 			ctx.voice:say("LostSet",{takes={"tape_reyes4"},text="Over here. Quick!",who=p and p.name or ""})
 		end
-		if p and ctx.hud and (key.kind=="First" or key.kind=="Knock" or key.kind=="Reyes") then ctx.hud:note(p.name,key.untilAt-now) end
+		if p and ctx.hud and (key.kind=="First" or key.kind=="Knock" or key.kind=="Reyes") then ctx.hud:note('the radio:  "'..p.name..'"',key.untilAt-now) end
 	end
 	if key.room~=self.room then
 		self.room=key.room

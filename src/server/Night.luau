@@ -33,7 +33,7 @@
 -- load, drawer and body already home. snapshot() is a fresh table of what has
 -- changed and when: all of the night goes out again whenever any of it differs.
 --
--- For the clients, beside the acts' own: task is wanted(). lit is lit(). plain is
+-- For the clients, beside the acts' own: task is wanted(). lit is lit(). where is where(). plain is
 -- {fact, room, code, asked} for a crew that is getting nowhere, and asked means only
 -- if they ask again. A plain fact of "set" is where the number is being read out,
 -- for somebody who has not earned the number.
@@ -628,6 +628,27 @@ local function recovery(self)
 	return nil
 end
 
+-- Where a fuse is to be looked for: {room, id}, with out once it lies there to be taken and
+-- loose when somebody had it and has lost it. Everything else has its place for good, and the
+-- page knows it.
+function Night:where()
+	local lost=recovery(self)
+	if lost then
+		return {room=lost.room,id=if lost.fact=="fuse1" then "Triangle" else "Square",loose=true,passage=lost.passage or nil}
+	end
+	local name=self:next()
+	local search=self.search
+	if name~="fuse1" and name~="fuse2" or not search or not search.target then return nil end
+	local room,id=search:target(name)
+	local key=if name=="fuse1" then "Triangle" else "Square"
+	local item=self.ctx.cargo and self.ctx.cargo.records[key]
+	if item and item.state=="Loose" then
+		local at=self.ctx.roomAt(item.pose.Position+Vector3.yAxis*.4)
+		return {room=if at~="" then at else room,id=key,out=true}
+	end
+	return if room then {room=room,id=id} else nil
+end
+
 function Night:plain()
 	local lost=recovery(self)
 	if lost then return lost end
@@ -977,6 +998,7 @@ function Night:snapshot()
 	if out.rooms.L06 then out.rooms.L06.release=self.rate.fanAt end
 	out.openAt,out.hint,out.plainAt=self.openAt,self.hint,self.plainAt
 	out.task,out.lit,out.plain=self:wanted(),self:lit(),self:plain()
+	if not self.ctx.climbing then out.where=self:where() end
 	-- There is nobody to be told anything in there.
 	if self.ctx.climbing then out.hint,out.plainAt,out.lit,out.plain=nil,nil,nil,nil end
 	for _,row in PARTS do

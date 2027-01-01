@@ -2,7 +2,7 @@
 -- S01 encounter tuning and contact math. All distances are in studs.
 -- No replication, wall clock, player instances or presentation in these functions.
 local Rules = {
-	-- Gait, studs a second. A sprint is 21 and lasts about five seconds.
+	-- Gait, studs a second. A sprint is 21 and lasts nine and a half seconds.
 	Patrol = 8,
 	Prowl = 7,
 	Investigate = 12,
@@ -37,6 +37,9 @@ local Rules = {
 	Memory = 4,
 	Approach = .32,
 	Calm = 2.4,
+	-- After the quiet of letting go, as long again before the next breath is heard as a hand
+	-- needs to answer the word for it.
+	Spare = .4,
 	Panting = 1.1,
 	LockerWinded = 17,
 	Keen = 20,
@@ -93,6 +96,9 @@ local Rules = {
 	Tell = .08,
 	Lock = .04,
 	Sweep = .22,
+	-- Seconds that he stands before he runs, in the first Poises chases of a night. One that he takes
+	-- up again inside Cold seconds is the same one.
+	Poise = 1.15, Poises = 4, Cold = 10,
 	Lunge = 68,
 	Reach = 8,
 	Width = 1.8,
@@ -133,6 +139,11 @@ function Rules.dice(seed: number): Dice
 	local dice = setmetatable({state = start}, Dice)
 	for _ = 1, 3 do dice:roll() end
 	return dice
+end
+
+-- As in Contracts: lungs that are held, or have just been let go of in time.
+function Rules.quiet(p: any, now: number): boolean
+	return p.breath == true or (p.airTo or 0) > now
 end
 
 function Rules.flat(v: Vector3): Vector3

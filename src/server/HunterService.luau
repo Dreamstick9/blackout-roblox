@@ -19,6 +19,8 @@ local Hunter = {}
 Hunter.__index = Hunter
 
 local WEDGED = 4
+-- How long it is gone after a kill while one of the others is still up.
+local FRIEND = 45
 local recovery = {Miss=true,Stun=true,Down=true,Release=true}
 -- What it does on its feet. It goes about on its hands.
 local upright = {Listen=true,Lurk=true,Siege=true,Check=true,Loom=true,Grope=true,Shadow=true}
@@ -851,10 +853,10 @@ function tasks.Check(self,dt,task)
 	local age, p = now-task.since, occupant(self,row.id)
 	-- A person gets half a second to understand what has stopped outside. After
 	-- that it hears everything in there that its own breath does not cover, and it
-	-- does not go before it has breathed in at the door.
+	-- does not go before it has breathed in at the door. Late by Spare is not too late.
 	local bare = age >= .5 and not self:exhaling(now,Rules.Forgive)
 	if bare then task.bare = (task.bare or 0) + dt end
-	local loud = p and not p.breath and bare
+	local loud = p and not Rules.quiet(p,now-Rules.Spare) and bare
 	if p and p.immuneUntil <= now and (loud or (task.entered and age >= (if task.sure then .5 else task.length-.05))) then
 		open(self,task,p)
 	elseif age >= task.length and (task.bare or 0) >= .3 then
@@ -1178,8 +1180,17 @@ function Hunter:pursue(dt,current)
 	if self.task then self.task,self.waypoint = nil,nil end
 	self.vigil = nil
 	self.following,self.evidenceAt,self.attend,self.echo = memory,memory.at,memory.point,memory.point
+	local fresh = self.mode ~= "Chase" and now-(self.chasedAt or -math.huge) > Rules.Cold
+	self.chasedAt = now
 	self:transition("Chase",senses.opener or "Heard")
 	if ctx.alarm then ctx.alarm(current) end
+	-- He stops dead, and his head comes round, and then he runs. From twenty studs he is on them in
+	-- a second, and that is no time to find out what to do. So there is a moment of it in the first
+	-- few of a night, and less of it after that while the night is young.
+	if fresh then
+		self.chases = (self.chases or 0) + 1
+		self.poise = now + (if not ctx.night then 0 elseif self.chases <= Rules.Poises then Rules.Poise elseif (ctx.night.act or 1) <= 2 then Rules.Poise * .4 else 0)
+	end
 	-- Whatever it was in the middle of, getting up or getting down, it finishes.
 	-- It can strike from its feet. To go anywhere it has to come down off them.
 	local committed, denied
@@ -1188,6 +1199,13 @@ function Hunter:pursue(dt,current)
 	if self.rushMemory ~= memory then
 		self.rushMemory,self.rushedAt = memory,now
 		self:footfall()
+	end
+	if now < (self.poise or 0) then
+		-- It costs him nothing of what he heard. He does run, to where it was.
+		memory.at = math.max(memory.at,now)
+		self.motion:cancel()
+		self.facing = Rules.turn(self.facing,Rules.direction(memory.point-point,self.facing),math.rad(260)*dt)
+		return
 	end
 	if now-self.rushedAt >= Rules.Approach then committed, denied = self.combat:commit() end
 	if committed then return end
@@ -1321,7 +1339,7 @@ function Hunter:prowl(dt)
 	for slot=1,4 do
 		local p = self.ctx.crew[slot]
 		if not p or p == senses.current or senses.deaf or not senses:eligible(p) or senses:moving(p) then continue end
-		local hush, last = p.breath or out, senses.heard[slot]
+		local hush, last = Rules.quiet(p,now) or out, senses.heard[slot]
 		if not hush and last and last.root == p.root and now-last.at <= Rules.Silence then continue end
 		local d = p.root.Position-self.position
 		if d.Magnitude < gap and math.abs(d.Y-1.4) < 3 then gap,self.skirt,silent = d.Magnitude,p.root.Position,hush == true end
@@ -1438,6 +1456,19 @@ function Hunter:dwell(dt)
 	end
 end
 
+-- The slot of whoever he is after, or on his way to where he last heard. Their own screen
+-- tells them what to do about it. Once he is there and stands and listens he is after nobody.
+function Hunter:quarry(): number?
+	local senses, strike = self.senses, self.combat and self.combat.strike
+	if not self.position or not senses or self.held or self.script then return nil end
+	if strike then return strike.slot end
+	if senses.current then return senses.current.slot end
+	local memory = senses.memory
+	if memory and memory.slot and not memory.arrived and not memory.room and not memory.locker
+		and memory.expires > self.ctx.now and (memory.kind == "Lost" or memory.rush) then return memory.slot end
+	return nil
+end
+
 function Hunter:listeningFromDucts()
 	return not self.position or self.mode=="Retreat" or self.mode=="Recess"
 		or (self.vigil and self.director:away())
@@ -1540,6 +1571,11 @@ function Hunter:felled(p)
 	-- something quiet this is shorter, or half of an act would be done with nobody about.
 	local interval=if act==2 then 75 elseif act==4 then 120 elseif act==3 or act==5 then 105 else 165
 	if repeated then interval=math.max(interval,150) end
+	-- With a friend still up they are back in twenty seconds. The long quiet is for a crew that
+	-- begins again. This is enough to walk back to what was dropped, and no death is worth it.
+	for _,q in ctx.crew do
+		if q~=p and q.connected and q.life=="Up" and q.root and q.root.Parent then interval=math.min(interval,FRIEND) break end
+	end
 	local before=ctx.afterKill
 	local kills=if before and before.act==act then before.kills+1 else 1
 	ctx.afterKill={act=act,kills=kills,untilAt=ctx.real+interval,quietUntil=ctx.real+6,loudAt=ctx.real+75}

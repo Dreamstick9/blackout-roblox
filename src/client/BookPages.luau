@@ -74,80 +74,32 @@ Pages.jobs={
 }
 Pages.sheet={title="Work order",ward="A lit room is a WARD. Nothing crosses into it.",
 	scrawl="it can't see",second="when it stops, you stop",
-	case="not worth it",lift="lights go at the end. breathe when IT does"}
--- The long night. The one thing to do next, and where. Nobody is told how much
--- comes after it.
-local keepPower="Keep the power on the Loading Bay."
-local sendPower="Send the power to the Loading Bay."
-local startLift=" Last one in, slide the gate shut to start. Stay inside for twenty seconds."
-Pages.task={
-	fuse1="The day shift hid the generator's two fuses in the drawers. Their notes say where the first fuse isn't.",
-	fuse2="One more fuse. The tag on the first one says which room.",
-	seat1="Fit both fuses in the fuse box in the Generator room. Slide them in slowly.",
-	seat2="One more fuse to fit in the fuse box in the Generator room.",
-	third1="Turn the big wheel in the Generator room by hand. Keep hold of it and it goes round. Let go when you hear it coming.",
-	third2="Keep the big wheel going. What you have done so far will not slip back.",
-	third3="Last third. While the wheel roars, it hunts by touch. After three quiet seconds it hears you again.",
-	digits="The lab needs a chemical locked up in Medical. Dee is still reading out the code, on the radio in Security. Any power board will light that room.",
-	code="The chemical is in the cabinet in Medical. Turn its little wheels to the code. Then pull the latch.",
-	glass="Carry the chemical to the Laboratory. Keep it level.",
-	rack="Send the power to the Laboratory. Pump the rack there and hold the needle in the black.",
-	key="Day shift locked the pump in the Laboratory. Hollis has the key. The wash room is in the passage from the Laboratory to Medical.",
-	caged="The fans are jammed. It has been living behind them. There is a cage for it in the Main Hall, and it goes to a ringing clock.",
-	again="It got out. Shut it in again. The cage in the Main Hall, and a ringing clock at the back of it.",
-	vane="Turn the small red wheel in the Cafeteria until the whistling stops.",
-	fan="Turn the fan by hand in Maintenance. The same as the big wheel.",
-	band="It needs the foreman's wristband. Marsh is wearing it, and he sleeps in Medical.",
-	lift=keepPower..startLift,
-}
--- The Climb. Nobody reads this in the middle of it. It is for whoever comes back in
--- half way, and it is the only sheet that tells anybody to make a noise.
-Pages.climb={
-	says="It is on the lift with you.",
-	task="Keep it out. Mend what it breaks. Get to the top.",
-	scrawl="it KNOWS. be loud",second="never mind quiet. be quick",
-}
--- A lamp in the wrong place undoes two of those, and looks like help.
-Pages.lit={
-	L05="It won't go into a lit room. Send the power somewhere else.",
-	L07="He won't sleep in a lit room. Send the power somewhere else.",
-}
--- says is the top of the sheet: what happened here, how far it has got and how it
--- ends. short is what is left of an act once somebody has put a line through it, and
--- the other two are what the people before you scratched beside it. From the third on
--- they say where. later is what they wrote further down, once the fact it is under has
--- been dealt with: nobody wants sending back to the radio with the code in their hand.
+	case="not worth it",lift="lights go at the end. hold your breath"}
+-- The long night. says is why, for an act at a time, in words that anybody can read who
+-- learned English at school. What to do now is Pages.goal. The other two are what the people
+-- before them scratched beside it. later is what they wrote further down, once the fact it is
+-- under has been dealt with: nobody wants sending back to the radio with the code in their hand.
 Pages.night={
-	{short="The fuses",says="Day shift stopped answering at 21:40, and none of them has come back up. The power is out. The lift brings you home once the generator runs, the lab has tested the air and the fans move it.",
+	{says="The power is out. The lift takes you home when three things run: the generator, the lab and the fans. The generator is first.",
 		scrawl="it can't see",second="when it stops, you stop"},
-	{short="The wheel",says="The fuses are in. Get the generator, the lab and the fans running, and the lift will bring you home.",
+	{says="The fuses are in. The big wheel starts the generator. Then come the lab and the fans, and then the lift takes you home.",
 		scrawl="LET GO of it",second="it comes for the wheel. not for you"},
-	{short="The code, the chemical",says="The generator is running, but it can only light one room at a time. The lab and the fans are next, and then the lift will bring you home.",
+	{says="The generator runs, but it can only light one room at a time. The lab is next. It needs a chemical that is locked up in Medical.",
 		scrawl="Dee's radio. Security",second="two voices. turn it down, see who's still talking",
 		later={{"glass","hold it in the black","it hears the pump"},{"digits","cabinet. Medical","don't run with it"}}},
-	{short="The fans",says="The generator and the lab are running. Get the fans going and the lift will bring you home.",
+	{says="The generator and the lab run. The fans are last. He lives in the air pipes and blocks them, so he has to be shut in the cage.",
 		scrawl="cage. Main Hall",second="it goes to a clock. don't get shut in",
 		later={{"caged","it won't stay in there","count the blows"}}},
-	{short="The wristband",says="Everything is running, and the lift still will not move.",
+	{says="All three run, and the lift still will not move. It wants the foreman's wristband. He is wearing it.",
 		scrawl="he sleeps in Medical",second="keep your light off him. move when he breathes OUT"},
-	{short="Up",says="Everything is running and you have the wristband. That is all of it.",
-		scrawl="breathe when IT does",second="that isn't Dispatch"},
+	{says="Everything runs and you have the wristband. Now the lift can take you home.",
+		scrawl="hold your breath",second="that isn't Dispatch"},
 }
--- After a while nobody is proud any more. The same words as Voice has for it, less
--- what he says about how to move a hand: hands go by themselves now.
-Pages.plain={
-	fuse1="Listen to me. The first fuse is in {room}.",fuse2="Listen to me. The second fuse is in {room}.",
-	seat1="The fuse box, in the Generator room. Slide it in. Don't rush it.",seat2="Now the other fuse. Same again, same fuse box.",
-	third1="When it comes to the door, let go, and stand still.",
-	third2="If the ticking stops, it hasn't gone. It's waiting. Stay still till it starts again.",
-	third3="Keep the generator between you and it.",
-	set="Send the power to Security. Take hold of the radio, find her voice, and turn it up.",
-	digits="The code is {code}.",code="The code is {code}. The cabinet's in Medical.",
-	glass="Walk it over to the lab. Turn slowly, and stop slowly.",rack="Keep pumping till the needle's in the black. Hold it there till it stays.",
-	key="Wipe the glass over the basins. The names are under the mist.",
-	caged="Put the clock at the back of the cage, and set it ringing. When that thing walks in, drop the gate.",
-	vane="Go to the Cafeteria. Turn the red wheel, slowly. When the whistling stops, leave it.",fan="Same as the big wheel.",
-	band="Only move while he's breathing out. When he breathes in, stop.",lift="Breathe out when it breathes out. Nothing else matters.",
+-- The Climb. Nobody reads this in the middle of it. It is for whoever comes back in half way,
+-- and it is the only sheet that tells anybody to make a noise.
+Pages.climb={
+	says="He is on the lift with you. Keep him out until you are at the top.",
+	scrawl="it KNOWS. be loud",second="never mind quiet. be quick",
 }
 -- One line under the word, a colder one each time they come back to it.
 -- The first of them is the first thing that anybody reads, and it is how Dispatch knows what
@@ -158,7 +110,7 @@ Pages.story={"The lift came up empty, with a page in it.","Day shift has not com
 -- from the fitter. He says he, and does not say who. Whose band it is comes in the fifth act.
 Pages.left={title="Found in the lift",scrawl="IT CAN'T SEE",second="if a voice says it's safe, it isn't us",body={
 	"Whoever comes down next. He's blind. He hears everything. He has the foreman's wristband on, and that ticks when he walks. When the ticking stops, so do you.",
-	"You'll hear him breathing. Let yours out while he lets his out.",
+	"You'll hear him breathing. Hold your breath. Let it go before you burst, then hold again.",
 	"Keep hold of a thing and it goes, slowly. Hurry it and you will be heard. When the pumps run, be loud.",
 	"The lift won't go without the generator, the lab and the fans. I'm sending it up with this in it, and then I'm pulling the fuses. Don't let him ride it. Hollis",
 }}
@@ -178,24 +130,63 @@ end
 
 -- One plain sentence for how it ended. In a crew nobody is named.
 local alone={
-	Ran="You ran.",Walked="It heard you walking.",Breathed="It heard you breathe.",Gasped="You ran out of breath.",
-	Wound="It heard you wind the torch.",Threw="It heard where you threw from.",Worked="It heard you working.",
-	Asked="It heard you on the radio.",Touched="You were in its way.",Hid="It heard you in there.",
-	Kicked="It heard you kick a can.",SetOpened="It heard the lost set open.",
-	-- In the lift it had no need to hear anybody.
-	ClimbDoor="You stood too near the gap.",ClimbThrough="It got through the gate.",ClimbHatch="Nobody shut the hatch.",
-	ClimbChase="It was faster than you.",ClimbLeft="The gate shut without you.",ClimbBand="You held on to the wristband.",
+	Ran="He heard you run.",Walked="He heard you walking.",Breathed="He heard you breathe.",Gasped="You ran out of breath.",
+	Wound="He heard you charge the torch.",Threw="He heard where you threw from.",Worked="He heard you working.",
+	Asked="He heard you on the radio.",Touched="You were in his way.",Hid="He heard you in there.",
+	Kicked="He heard you kick a can.",SetOpened="He heard the lost set open.",
+	-- In the lift he had no need to hear anybody.
+	ClimbDoor="You stood too near the gap.",ClimbThrough="He got through the gate.",ClimbHatch="Nobody shut the hatch.",
+	ClimbChase="He was faster than you.",ClimbLeft="The gate shut without you.",ClimbBand="You held on to the wristband.",
 	ClimbSill="The wristband never made it out.",Fell="The lift fell.",
 }
 local together={
-	Ran="Somebody ran.",Walked="It heard somebody walking.",Breathed="It heard somebody breathe.",Gasped="Somebody ran out of breath.",
-	Wound="It heard a torch being wound.",Threw="It heard where that was thrown from.",Worked="It heard you all working.",
-	Asked="It heard the radio.",Touched="Somebody was in its way.",Hid="It heard somebody in there.",
-	Kicked="It heard somebody kick a can.",SetOpened="It heard the lost set open.",
-	ClimbDoor="Somebody stood too near the gap.",ClimbThrough="It got through the gate.",ClimbHatch="Nobody shut the hatch.",
-	ClimbChase="It was faster than all of you.",ClimbLeft="The gate shut without them.",ClimbBand="Somebody held on to the wristband.",
+	Ran="He heard somebody run.",Walked="He heard somebody walking.",Breathed="He heard somebody breathe.",Gasped="Somebody ran out of breath.",
+	Wound="He heard a torch being charged.",Threw="He heard where that was thrown from.",Worked="He heard you all working.",
+	Asked="He heard the radio.",Touched="Somebody was in his way.",Hid="He heard somebody in there.",
+	Kicked="He heard somebody kick a can.",SetOpened="He heard the lost set open.",
+	ClimbDoor="Somebody stood too near the gap.",ClimbThrough="He got through the gate.",ClimbHatch="Nobody shut the hatch.",
+	ClimbChase="He was faster than all of you.",ClimbLeft="The gate shut without them.",ClimbBand="Somebody held on to the wristband.",
 	ClimbSill="The wristband never made it out.",Fell="The lift fell.",
 }
+-- And what to do about it the next time: short, and a thing that can be done. A hand on a key
+-- is named by the action, and advice() puts in what it is called where they sit.
+local lessons={
+	Ran="Crouch when he is near. Crouching makes no sound.",
+	Walked="Crouch when he is near. Crouching makes no sound.",
+	Breathed="When he is close, hold your breath: {Vault}.",
+	Gasped="Breathe as soon as the screen says it. Then hold again.",
+	Wound="Charge the torch only when he is far away.",
+	Threw="Throw it, and then walk away from there.",
+	Worked="Let go when he comes. Stand still and hold your breath.",
+	Asked="Use the radio only when he is far away.",
+	Touched="Step out of his way. He walks straight on.",
+	Hid="In a locker, hold your breath while he stands outside.",
+	Kicked="Look at the floor. Walk around the cans.",
+	SetOpened="Keep away from a radio that lies on the floor.",
+	ClimbDoor="Push the doors from the side. Do not stand in the gap.",
+	ClimbThrough="Push both doors shut before you turn the crank.",
+	ClimbHatch="When the hatch in the roof opens, pull its chain first.",
+	ClimbChase="Run as soon as the gate opens, and do not stop.",
+	ClimbLeft="Pull the red lever and run straight back.",
+	ClimbBand="Throw the wristband out of the gate at once.",
+	ClimbSill="Stand in front of the open gate, then throw the wristband.",
+	Fell="Repair each thing as soon as it breaks. Then the lift goes up.",
+}
+-- What a hand has to press, as it is called on what is in front of them.
+local function cap(ctx,action,glass)
+	local mode=ctx.mode()
+	if mode=="Touch" then return glass or action end
+	return if ctx.keys then ctx.keys:label(mode,action):upper() else action
+end
+-- The same end for another reason, further up. stage is the part of The Climb that it was in.
+local higher={
+	Halt={ClimbThrough="Run to the red lever at once. He comes into the lift to whoever waits in it."},
+	Pull={Fell="Turn the crank on the side wall. Do not let go until you are at the top.",ClimbThrough="Take the wristband as soon as the box opens, and throw it out of the gate."},
+}
+function Pages.advice(cause,ctx,stage)
+	local text=stage and higher[stage] and higher[stage][cause] or lessons[cause] or "He hears every step. Crouch, and stand still when he listens."
+	return (text:gsub("{(%a+)}",function(action) return cap(ctx,action,"Breath") end))
+end
 -- Which part of The Climb they are in, if they are in it.
 local function climbing(s)
 	local row=s.night and s.night.climb
@@ -210,7 +201,7 @@ function Pages.verdict(r)
 	if r.cause=="Time" or r.reason=="Shift expired" then return "The lift isn't coming." end
 	if r.reason=="No crew aboard" then return "Nobody was left." end
 	if r.reason=="Lift fell" then return alone.Fell end
-	return (if r.count>1 then together else alone)[r.cause] or "It heard you."
+	return (if r.count>1 then together else alone)[r.cause] or "He heard you."
 end
 -- How near they came. Nothing at all if they came nowhere near.
 local function progress(s)
@@ -239,98 +230,381 @@ local function found(s)
 	end
 	return table.concat(out,"\n\n")
 end
--- The first thing in this act that is still to do. The server knows better, when
--- something that was done has come undone.
+-- What to do now --------------------------------------------------------------------------
+-- One short sentence with the place in it, a second with why or how, and the room to walk to
+-- by the signs on the walls. Whoever reads nothing else can finish the night with it, so there
+-- are no riddles in here: those are for the notes and the voices. Everything comes from what
+-- the whole crew is sent, so it is the same for all of them, and it is right at once for
+-- somebody who has only just come or has just been brought back.
+--   id      changes when there is something new to do
+--   text    what to do
+--   why     what it is for, or how it is done
+--   count   how far they are, or nil
+--   room    the code of the room, or nil. place is said instead where there is none
+--   marks   the things themselves, by the name of the handle or the load. Never him: what
+--           is on his arm is not in here
+--   between two things, when it is the gap between them that counts
+--   urgent  there is no time to get stuck first
+local function handle(ctx,name)
+	local folder=ctx.world and ctx.world.Handles
+	return folder and folder:FindFirstChild(name) or nil
+end
+-- A load is on the floor of the building under its own name.
+local function load(ctx,name)
+	local folder=ctx.world and ctx.world.Items
+	local found=folder and folder:FindFirstChild(name,true)
+	if found and found:IsA("Model") then found=found.PrimaryPart end
+	return found
+end
+-- The thing with that name, for whoever wants to point at it.
+function Pages.thing(ctx,name) return handle(ctx,name) or load(ctx,name) end
+local function live(ctx,name)
+	local part=handle(ctx,name)
+	return part~=nil and part:GetAttribute("Proof")~=true
+end
+local function grip(ctx)
+	local word=if ctx.settings.latch then "Tap " else "Hold "
+	return word..cap(ctx,if ctx.mode()=="Gamepad" and ctx.me.selected==0 then "Action" else "Use","Use")
+end
+local function goal(id,text,why,room,marks,count,place)
+	return {id=id,text=text,why=why,room=room,marks=marks or {},count=count,place=place}
+end
+local BOARD="any power board on a wall"
+local WASH="the wash room, on the way from L02 LABORATORY to L07 MEDICAL"
+local function power(ctx,room,why)
+	local g,name=ctx.state.grid,ctx.rules.Rooms[room]
+	if g.pending and g.pending.room==room then
+		return goal("power "..room,"Wait. The power is on its way to "..name..".",why)
+	end
+	return goal("power "..room,"Send the power to "..name..".",why.." Press "..name.." on any power board.",nil,{"Panel"},nil,BOARD)
+end
+-- Somewhere that is not the room he has to walk into.
+local function darken(ctx,room,why)
+	local name=ctx.rules.Rooms[room]
+	return goal("dark "..room,"Send the power away from "..name..".",why.." Press any other room on a power board.",nil,{"Panel"},nil,BOARD)
+end
+
+local todo={}
+local function fuse(ctx,id)
+	local at=ctx.state.night.where or {}
+	local first=id=="fuse1"
+	local count=if first then "0 of 2" else "1 of 2"
+	-- A server that cannot say where still has drawers.
+	local place=if at.room then nil else "every room with a closed drawer"
+	if at.out then
+		return goal(id.." out","Take the fuse out of the open drawer.","Two fuses start the generator.",at.room,{at.id},count,place)
+	end
+	return goal(id,if first then "Find 2 fuses. Open the closed drawers." else "Find the second fuse. Open the closed drawer.",
+		if first then "They start the generator. Not every drawer has one." else "Two fuses start the generator.",at.room,{at.id},count,place)
+end
+function todo.fuse1(ctx) return fuse(ctx,"fuse1") end
+function todo.fuse2(ctx) return fuse(ctx,"fuse2") end
+function todo.seat1(ctx)
+	return goal("seat1","Put the 2 fuses in the fuse box.",grip(ctx).." on the box with a fuse in your hand. This starts the generator.","L03",{"SeatTriangle","SeatSquare"},"0 of 2")
+end
+function todo.seat2(ctx)
+	return goal("seat2","Put the other fuse in the fuse box.",grip(ctx).." on the box with the fuse in your hand.","L03",{"SeatTriangle","SeatSquare"},"1 of 2")
+end
+local function third(ctx,n)
+	local night=ctx.state.night
+	if night.cylinders and night.cylinders.open and night.cylinders.open:find("1",1,true) then
+		-- Three levers, and it is the one that hisses. The other two do nothing.
+		local spitting={}
+		for i=1,3 do if night.cylinders.open:sub(i,i)=="1" then table.insert(spitting,"Cylinder"..i) end end
+		return goal("levers","Pull the levers at the end of the engine.","A valve is open. Pull until the hissing stops, then turn the wheel again.","L03",spitting)
+	elseif night.knife and night.knife.on then
+		return goal("switch","Pull down the big switch on the wall.",grip(ctx).." when the two red lamps go dark. This turns on the light.","L03",{"FieldSwitch"})
+	end
+	return goal("wheel"..n,"Turn the big wheel.",grip(ctx).." on it. When he comes, let go: nothing is lost.","L03",{"Crank"})
+end
+function todo.third1(ctx) return third(ctx,0) end
+function todo.third2(ctx) return third(ctx,1) end
+function todo.third3(ctx) return third(ctx,2) end
+function todo.digits(ctx)
+	local night=ctx.state.night
+	if ctx.state.grid.primary~="L08" then return power(ctx,"L08","The radio there gives you a code.") end
+	local heard=night.dial and night.dial.heard
+	return goal("digits","Get the 4 numbers from the radio.",grip(ctx).." on the radio until you hear a clear voice. Then listen.","L08",{"Radio"},
+		if heard and heard:find("%d") then table.concat(heard:gsub("-","_"):split("")," ") else nil)
+end
+function todo.code(ctx)
+	local code=ctx.state.night.code
+	return goal("code","Open the cabinet in Medical."..(if code then " The code is "..code.."." else ""),"Turn the 4 small wheels to the code, then pull the latch. The chemical is inside.","L07",
+		{"Reagent1","Reagent2","Reagent3","Reagent4","Reagent"})
+end
+-- How many more are wanted at the rack than are on their way to it, and the ones that are
+-- still beside the cabinet.
+local function glasses(ctx)
+	local rack=ctx.state.night.rack
+	local need=rack and rack.need or 1
+	local seated=rack and rack.seated or 0
+	local useful=ctx.rules.Glass.Useful*ctx.rules.Glass.Eighths
+	local left,stock=need-seated,{}
+	for id,item in ctx.state.cargo or {} do
+		if not ctx.rules.isGlass(id) or not item.level or item.level<useful then continue end
+		if item.state=="Loose" and item.room=="L07" then table.insert(stock,id)
+		elseif item.state=="Hand" or item.state=="Loose" then left-=1 end
+	end
+	table.sort(stock)
+	return left,stock,need,seated
+end
+function todo.glass(ctx)
+	local left,stock,need,seated=glasses(ctx)
+	local count=if need>1 then seated.." of "..need else nil
+	local p=ctx.me
+	if left>0 and stock[1] and not (p.hand and ctx.rules.isGlass(p.hand)) then
+		return goal("glass fetch","Take a glass of the chemical in Medical.","The lab needs "..(if need>1 then need.." of them" else "it").." to test the air.","L07",stock,count)
+	end
+	return goal("glass","Carry the chemical to the Laboratory.","Walk, and turn slowly. Running spills it. Set it in the rack.","L02",{"GlassSeat"},count)
+end
+function todo.rack(ctx)
+	if ctx.state.grid.primary~="L02" then return power(ctx,"L02","The pump needs it.") end
+	return goal("rack","Work the pump in the Laboratory.",grip(ctx).." until the needle is in the black part. Keep it there for 20 seconds.","L02",{"RackPump"})
+end
+function todo.key(ctx)
+	local wash=ctx.state.night.wash
+	if wash and wash.key then
+		return goal("lock","Take the lock off the pump in the Laboratory.","You have the key. "..grip(ctx).." on the lock.","L02",{"PumpLock"})
+	elseif wash and wash.hollis then
+		return goal("key water","Take the key out of the water.","It is in the basin under the name HOLLIS.",nil,{"WashKey"},nil,WASH)
+	end
+	local marks={}
+	for i=1,4 do if not wash or (wash.done or ""):sub(i,i)~="1" then table.insert(marks,"Wipe"..i) end end
+	return goal("key","Find the key of the pump in the wash room.",grip(ctx).." on a wet mirror. Look for the name HOLLIS.",nil,marks,nil,WASH)
+end
+function todo.caged(ctx)
+	local s=ctx.state
+	local cage=s.night.cage
+	if s.night.lit=="L05" then return darken(ctx,"L05","He does not walk into a lit room.") end
+	if cage and cage.phase=="Open" and (cage.from or 1)<1 then
+		return goal("cage up","Pull the gate of the cage up again.",grip(ctx).." on the chain beside the cage until it stops.","L05",{"WinchChain"})
+	end
+	local clock=s.cargo and s.cargo.Clock
+	if cage and cage.clock=="Spent" then
+		return goal("clock again","Pick up the clock and set it down again.","It rings 6 seconds after you set it down. He comes to the ringing.","L05",{"Clock"})
+	elseif clock and not (cage and cage.clock) then
+		if clock.slot==0 then
+			return goal("clock take","Take the clock. Put it in the cage, at the back.","The ringing brings him into the cage.",
+				if clock.room and clock.room~="" then clock.room else "L05",{"Clock"})
+		end
+		-- The ring on the floor is only there for somebody who stands in the cage with it.
+		return goal("clock","Put the clock at the back of the cage.",cap(ctx,"Drop","Drop").." sets it down. It rings after 6 seconds. Get out before that: he comes to it.","L05",
+			{if handle(ctx,"CageClock") then "CageClock" else "Winch"})
+	end
+	return goal("caged","When he is in the cage, pull the pin.","Wait beside the chain and be silent. The gate falls behind him.","L05",{"Winch"})
+end
+function todo.vane(ctx)
+	return goal("vane","Turn the small red wheel in the Cafeteria.",grip(ctx).." until the whistling stops. Then let go.","L04",{"Return"})
+end
+function todo.fan(ctx)
+	if handle(ctx,"Rag") then
+		return goal("rag","Pull the rag out of the fan.","The fan is stuck. "..grip(ctx).." on the rag, then turn the fan again.","L06",{"Rag"})
+	end
+	return goal("fan","Turn the fan in Maintenance.",grip(ctx).." on its wheel. Be quick: the cage does not hold him for long.","L06",{"Fan"})
+end
+function todo.band(ctx)
+	local night=ctx.state.night
+	local nest=night.stir
+	if night.lit=="L07" then return darken(ctx,"L07","He does not sleep in a lit room.") end
+	if nest and (nest.phase=="Coming" or nest.phase=="Rouse" or nest.phase=="Awake") then
+		return goal("bed","Hide, and wait until he sleeps in Medical.","He wears the wristband that the lift needs.","L07")
+	end
+	return goal("band","Take the wristband off his arm while he sleeps.",grip(ctx).." on a buckle while he breathes out. Let go while he breathes in.","L07",nil,
+		if nest and (nest.undone or 0)>0 then nest.undone.." of 4" else nil)
+end
+function todo.lift(ctx)
+	local s=ctx.state
+	local lift,band=s.lift or {},s.cargo and s.cargo.Band
+	-- On the floor of the lift it is where it has to be, and the server says so.
+	if band and band.slot==0 and (band.state=="Loose" or band.state=="Settling") and (lift.starterWait or band.room~="L09") then
+		return goal("band floor","Pick up the foreman's wristband.","The lift does not move without it.",if band.room~="" then band.room else nil,{"Band"},nil,
+			if band.room=="" then "it lies in a passage" else nil)
+	end
+	if s.grid.primary~="L09" then return power(ctx,"L09","The lift needs it.") end
+	local inside=if lift.count and lift.count>1 then lift.aboard.." of "..lift.count else nil
+	if lift.armed then
+		if not ctx.me.aboard and ctx.me.life=="Up" then return goal("lift in","Get in the lift, now.","It is about to leave.","L09",{"Arm"},inside) end
+		if lift.gate then return goal("gate","Slide the gate shut.",grip(ctx).." on the gate, from inside the lift.","L09",{"BayGate","ClimbLeafL"},inside) end
+		return goal("ride","Stay in the lift and be silent.",if lift.dark then "He is right outside. Hold your breath." else "It leaves after 20 seconds.","L09",nil,
+			math.min(20,math.floor(lift.charge or 0)).." of 20 s")
+	end
+	if not ctx.me.aboard then return goal("lift","Get in the lift.","When everybody is inside, the last one shuts the gate.","L09",{"Arm"},inside) end
+	if lift.starterWait then return goal("lift band","Bring the wristband into the lift.","The lift does not move without it.","L09",{"Band"},inside) end
+	if lift.count and lift.aboard<lift.count then
+		return goal("lift wait","Wait for the others in the lift.",if lift.barred then "Everybody has to be inside." else "Or pull the lever to leave now. The others stay down here.","L09",nil,inside)
+	end
+	return goal("gate","Slide the gate shut.",grip(ctx).." on the gate. Then stay inside for 20 seconds.","L09",{"BayGate","ClimbLeafL"},inside)
+end
+
+-- In the last lift. All of it is in reach, so there is nowhere to walk to.
+local mend={
+	ClimbBrakeL={"Pull the brake on the side wall.","It is the long lever on the left, seen from the gate."},
+	ClimbBrakeR={"Pull the brake on the side wall.","It is the long lever on the right, seen from the gate."},
+	ClimbBreaker={"Push the breaker up, at the back wall.","The sparks show you where."},
+	ClimbHatch={"Pull the chain. Shut the hatch in the roof.","He reaches in from above."},
+}
+local climb={}
+function climb.Jolt() return goal("jolt","Get ready. He is on the lift.","Keep him out until you are at the top.") end
+function climb.Doors(ctx)
+	local n=0
+	for _,mate in ctx.state.crew do if mate.connected and mate.life=="Up" then n+=1 end end
+	return goal("doors",if n>1 then "Push both doors shut. One of you turns the crank." else "Push the doors shut. Then turn the crank.",
+		grip(ctx)..". The crank is on the back wall. Do not stand in the gap.",nil,{"ClimbStarter","ClimbLeafL","ClimbLeafR"})
+end
+function climb.Rise() return goal("rise","The lift goes up. Get ready.","He is still out there.") end
+function climb.Roof(_,row)
+	local broken=row.broken or {}
+	local first=broken[1] and mend[broken[1]]
+	if first then
+		return goal("roof "..broken[1],first[1],(if broken[2] then "Two things are broken. " else "")..first[2].." The lift waits until it is done.",nil,broken)
+	end
+	return goal("roof","He breaks things. Repair each one at once.","The lift only goes up while nothing is broken.")
+end
+function climb.Jam() return goal("jam","The lift is stuck. Get ready to run.","The gate opens now.") end
+function climb.Halt(ctx)
+	if handle(ctx,"ClimbRelease") and not live(ctx,"ClimbRelease") then
+		return goal("back","Run back into the lift.","The gate shuts. Do not stop.")
+	end
+	local n=0
+	for _,mate in ctx.state.crew do if mate.connected and mate.life=="Up" then n+=1 end end
+	return goal("halt",if n>1 then "One of you runs to the red lever, pulls it and runs back." else "Run to the red lever. Pull it. Run back.",
+		"It is at the far end, out of the gate."..(if n>1 then " The others hold the gate when it closes." else " It lets the lift go."),nil,{"ClimbRelease"})
+end
+function climb.Pull(ctx)
+	local band=ctx.state.cargo and ctx.state.cargo.Band
+	if ctx.me.hand=="Band" then
+		local g=goal("throw","Throw the wristband out of the gate.","Look out of the open gate. "..cap(ctx,"Action","Throw").." throws it. Be quick: he wants it.")
+		-- There are two seconds for it, so the gate is shown at once.
+		g.between,g.urgent={"ClimbLeafL","ClimbLeafR"},true
+		return g
+	elseif band then
+		return goal("throw","Throw the wristband out of the gate.",if band.slot>0 then "One of you has it. Shout." else "It is on the floor of the lift.",nil,{"Band"})
+	elseif live(ctx,"ClimbHoistL") or live(ctx,"ClimbHoistR") then
+		return goal("hoist","Turn the 2 cranks on the side walls.",grip(ctx).." and do not let go. You are nearly at the top.",nil,{"ClimbHoistL","ClimbHoistR"})
+	end
+	return goal("box","Take the wristband out of the box by the gate.","Then look out of the open gate at once. "..cap(ctx,"Action","Throw").." throws it out.",nil,{"ClimbReader"})
+end
+function climb.Dawn() return goal("dawn","Walk out of the lift.","You are at the top. You got out.") end
+
+-- The first thing in this act that is still to do, for a server that does not say.
 local ACTS={{"fuse1","fuse2","seat1","seat2"},{"third1","third2","third3"},{"digits","code","glass","rack"},{"caged","vane","fan"},{"band"},{"lift"}}
 local function nextUp(night)
 	if night.task then return night.task end
 	for _,name in ACTS[night.act] or {} do if not night.facts[name] then return name end end
 	return nil
 end
--- After a miss the cage stays in Open, starting from the floor,
--- until the last tooth seats the pin and Open starts again from the top.
-local function needsHaul(night)
-	local cage=night.cage
-	return cage and cage.phase=="Open" and cage.from==0
+function Pages.goal(ctx)
+	local s=ctx.state
+	local night=s and s.night
+	if not night or s.phase~="Active" or not ctx.me then return nil end
+	local stage=climbing(s)
+	if stage then return climb[stage] and climb[stage](ctx,night.climb) end
+	local at=night.where
+	-- A fuse that somebody had and has lost is before anything else in the first act.
+	if at and at.loose then
+		return goal("fuse floor","Pick up the fuse that was dropped.","Two fuses start the generator.",if at.passage then nil else at.room,{at.id},nil,
+			if at.passage then "the passage beside "..at.room.." "..(ctx.rules.Rooms[at.room] or ""):upper() else nil)
+	end
+	return (todo[nextUp(night) or "lift"] or todo.lift)(ctx)
 end
--- Only send them back if the glasses already on the way or set down
--- outside Medical cannot fill the remaining cradles.
-local function needsMedical(ctx)
-	local rack=ctx.state.night.rack
-	if not rack or not rack.open then return false end
-	local needed=rack.need-rack.seated
-	local rules=ctx.rules
-	local useful=rules.Glass.Useful*rules.Glass.Eighths
-	local stocked=false
-	for id,item in ctx.state.cargo or {} do
-		if not rules.isGlass(id) or not item.level or item.level<useful then continue end
-		if item.state=="Loose" and item.room=="L07" then
-			stocked=true
-		elseif item.state=="Hand" or item.state=="Loose" then
-			needed-=1
+-- The way to another room, over the halls that are open now. Every door has the number of the
+-- room behind it on it, so what is of any use is the next of them and not the last: from, where
+-- they stand, out comes the room to go into first, and the floor in front of that door. Nil if
+-- there is nothing to go by.
+local function halls(world)
+	local nodes,gates=world:FindFirstChild("Navigation"),world:FindFirstChild("Gates")
+	if not nodes then return nil end
+	local shut={}
+	for _,gate in gates and gates:GetChildren() or {} do
+		local bar,a,b=gate:FindFirstChild("Barrier"),gate:GetAttribute("From"),gate:GetAttribute("To")
+		if bar and bar.CanCollide and a and b then shut[a..b],shut[b..a]=true,true end
+	end
+	local out={}
+	for _,node in nodes:GetChildren() do
+		local a,b=string.match(node.Name,"^(L%d%d)to(L%d%d)$")
+		local far=a and not shut[a..b] and nodes:FindFirstChild(b.."to"..a)
+		if far then
+			out[a]=out[a] or {}
+			out[a][b]={at=node.Position,far=far.Position}
 		end
 	end
-	return stocked and needed>0
+	return out
 end
-local function orders(ctx,count)
-	local night,primary,lift=ctx.state.night,ctx.state.grid.primary,ctx.state.lift
-	local task=nextUp(night)
-	local words=if task then Pages.task[if task=="caged" and night.facts.caged then "again" else task] else sendPower..startLift
-	-- What is so, and not what to do about it.
-	if night.cylinders and night.cylinders.open then words="The wheel goes round and the needle only jumps. Something on that engine is letting its breath out."
-	elseif night.knife and night.knife.on then words="The engine runs, and nothing is lit." end
-	if task=="lift" then
-		words=if lift and primary=="L09" then keepPower else sendPower
-		if lift and lift.armed then
-			if lift.gate then words..=" Last one in, slide the gate shut." end
-			words..=if ctx.me.life=="Up" and not ctx.me.aboard then " Head for the lift." else " Stay inside the lift."
-		elseif lift and lift.count and lift.count>1 and lift.aboard<lift.count then
-			words..=if lift.starterWait or lift.barred then " Wait for everyone. Slide the gate shut."
-				else " Wait for everyone or pull the lever to start short. Slide the gate shut."
-		else words..=startLift end
+function Pages.way(ctx,goal,from)
+	local map=ctx.world and ctx.world.FindFirstChild and halls(ctx.world)
+	if not map or not from or not map[goal] then return nil end
+	local here=map[ctx.me.room] and ctx.me.room
+	-- From every door of the room they are in. In a hall, from the nearer end of it on.
+	local cost,first,door,done,entry={},{},{},{},{}
+	local function reach(room,far,name,at,length)
+		if not cost[room] or length<cost[room] then cost[room],first[room],door[room],entry[room]=length,name,at,far end
 	end
-	if task=="glass" and night.rack and night.rack.need==2 then
-		local left=night.rack.need-night.rack.seated
-		words=(if left==2 then "Two glasses" else "One more glass").." to the Laboratory. Keep level."
-	elseif task=="glass" and count>=2 then
-		words="Keep it level to the Laboratory. Creep, or light a friend's glass."
+	if here then
+		done[here]=true
+		for room,hall in map[here] do reach(room,hall.far,room,hall.at,(hall.at-from).Magnitude+(hall.far-hall.at).Magnitude) end
+	else
+		-- The hall that they are in is the one that is the least of a way round through here.
+		local found,round
+		for room,doors in map do
+			for _,hall in doors do
+				local more=(hall.at-from).Magnitude+(hall.far-from).Magnitude-(hall.far-hall.at).Magnitude
+				if not round or more<round then found,round=hall,more end
+			end
+		end
+		for room,doors in map do
+			for _,hall in doors do
+				if hall.at==found.at or hall.at==found.far then reach(room,hall.at,room,hall.at,(hall.at-from).Magnitude) end
+			end
+		end
 	end
-	if task=="glass" and needsMedical(ctx) then words="Glass in Medical. "..words end
-	if task=="digits" and count>=2 then
-		local heard=night.dial and night.dial.heard or "----"
-		words=(if primary=="L08" then "" else "Power Security. ").."Security radio. Medical cabinet. Hold a wheel. It clicks twice at two numbers."
-			..(if count>=3 then " A hand on the latch quiets it." else "").."\n"
-			..table.concat(heard:gsub("-","_"):split("")," ")
+	while true do
+		local room,least
+		for name,length in cost do if not done[name] and (not least or length<least) then room,least=name,length end end
+		if not room then return nil end
+		if room==goal then return first[room],door[room] end
+		done[room]=true
+		for name,hall in map[room] do
+			if not done[name] then reach(name,hall.far,first[room],door[room],least+(hall.at-entry[room]).Magnitude+(hall.far-hall.at).Magnitude) end
+		end
 	end
-	if task=="rack" and count>=2 then words="Power the Laboratory. Pump into the black. Two knocks, let go." end
-	-- The job is still "key" until the lock comes off, even after a lift return.
-	if task=="key" and night.wash and night.wash.key then
-		words="We've got the key. Take the lock off the pump in the Laboratory."
-	end
-	if task=="caged" and needsHaul(night) then words="Main Hall winch. Haul chain." end
-	-- Whoever heard it wrote it down.
-	if night.code and not night.facts.code then words..="\n"..table.concat(night.code:split(""),"  ") end
-	local lit=night.lit and Pages.lit[night.lit]
-	return if lit then words.." "..lit else words
 end
--- As he says them. A board has no room for the rest of it.
-local where={L02="the Laboratory",L03="the Generator room",L04="the Cafeteria",L05="the Main Hall",L09="the Loading Bay"}
-local function plainly(ctx,plain)
-	if plain and plain.fact=="set" and ctx.state.grid.primary=="L08" then return nil end
-	local words=plain and not plain.asked and Pages.plain[plain.fact]
-	if words and plain.fact=="caged" and needsHaul(ctx.state.night) then return nil end
-	if words and plain.fact=="key" then
-		local wash=ctx.state.night.wash
-		if wash and wash.key then return nil end
-		if wash and wash.hollis then words="Feel in the water under Hollis's name." end
+-- Where that is, in the words that are painted over the doors.
+function Pages.sign(ctx,g)
+	if g.place then return g.place end
+	if not g.room then return nil end
+	if ctx.me.room==g.room then return "you are in the right room" end
+	local function name(room) return room.." "..ctx.rules.Rooms[room]:upper() end
+	local body=ctx.player and ctx.player.Character and ctx.player.Character:FindFirstChild("HumanoidRootPart")
+	local by=Pages.way(ctx,g.room,body and body.Position)
+	return if by and by~=g.room then "go to "..name(by)..", then "..name(g.room) else "go to "..name(g.room)
+end
+
+-- The journal. Four questions, and what is on the keys.
+local function keys(ctx)
+	local hold=if ctx.settings.latch then "tap" else "hold"
+	if ctx.mode()=="Touch" then
+		return "Use: take, open, read.  "..hold:gsub("^%l",string.upper).." Use: work on a thing.\nLow: crouch.  Run: run.  Breath: hold your breath.\nLight: torch. Hold it to charge the torch."
 	end
-	if words and plain.tray then words="Take the first fuse from the open drawer in {room}." end
-	if words and plain.recover then
-		words=if plain.passage then "Pick up the fuse in the passage by {room}." else "Pick up the dropped fuse in {room}."
+	local function k(action) return cap(ctx,action) end
+	local work=if ctx.mode()=="Gamepad" and ctx.me.selected==0 then "Action" else "Use"
+	return k("Use")..": take, open, read.  "..hold.." "..k(work)..": work on a thing.\n"
+		..k("Crouch")..": crouch.  "..k("Sprint")..": run.  hold "..k("Vault")..": hold your breath.\n"
+		..k("Light")..": torch.  hold "..k("Light")..": charge the torch.  "..k("Drop")..": put down.  "..k("Action")..": throw."
+end
+local function answers(ctx,act)
+	local now=Pages.goal(ctx)
+	local out={}
+	if now then
+		table.insert(out,{"What do we do now?",now.text..(if now.count then "  "..now.count.."." else "").." "..(now.why or "")})
 	end
-	if words and plain.search then words="Try the shut drawer in {room}." end
-	if not words then return nil end
-	return (words:gsub("{room}",where[plain.room] or ctx.rules.Rooms[plain.room] or "here"):gsub("{code}",plain.code or "gone"))
+	table.insert(out,{"Why?",act.says})
+	local sign=now and Pages.sign(ctx,now)
+	if sign then table.insert(out,{"Where?",sign:sub(1,1):upper()..sign:sub(2).."."}) end
+	table.insert(out,{"How do we stay alive?",if act==Pages.climb then "He knows where you are. Be quick and be loud."
+		else "When he is close, stand still and hold your breath: "..cap(ctx,"Vault","Breath")..". The screen says when to breathe. "
+			.."He is blind, but he hears steps, running and wheels. Crouching is silent."})
+	table.insert(out,{"Keys",keys(ctx)})
+	return out
 end
 
 function Pages.get(book)
@@ -429,7 +703,7 @@ function Pages.get(book)
 		for _,mate in s.crew do if mate.connected then connected+=1 end end
 		if touch then
 			page.copy=(if s.night then "Tap Use to take, read or hide.\n"..use.."Use on a thing and it goes. Hold Hurry too for speed. That is loud.\n" else use.."Use to open, fit, pass and help.\n").."Hold Breath and stand still.\nTap Light for the torch. Hold it to wind.\n"
-				.."Drag to look. Tap Order for the work order.\n"
+				.."Drag to look. Tap Journal: what to do and why.\n"
 				..(if connected<=1 then "Tap Ask for Dispatch." else "Tap Radio to call. Hold it to choose what to say.")
 		else
 			local mode=ctx.mode()
@@ -442,7 +716,7 @@ function Pages.get(book)
 				..cap("Sprint").." run.  "..cap("Crouch").." crouch.  "..cap("Action")..(if s.night then " throw.  " else " throw or shove.  ")..cap("Drop").." put down.\n"
 				..cap("Slot1").." and "..cap("Slot2").." take out what is in your pockets.  "..cap("Drag").." drag.  "..cap("Cancel").." stop.\n"
 				..cap("Radio")..(if connected<=1 then " ask Dispatch.  " else " radio.  "..cap("Accept").." agree.  ")
-				..cap("Card").." work order."..(if mode=="Keyboard" then "  "..cap("Settings").." settings." else "")
+				..cap("Card").." journal: what to do and why."..(if mode=="Keyboard" then "  "..cap("Settings").." settings." else "")
 		end
 		if page.foot=="" then page.foot=U.key(ctx,"Up and Down to read     Q   Back","D-pad to read     B   Back","") end
 	elseif id=="Stores" or id=="Purchase" then
@@ -495,27 +769,17 @@ function Pages.get(book)
 			page.foot="Select "..ctx.routePower..", "..ctx.rules.Rooms[ctx.routePower]
 		end
 	elseif s.night and (id=="Card" or id=="Rejoin") then
-		-- Who sent for them and why, then one thing to do. What is behind them has a
-		-- line through it, and nobody is told how much is in front.
+		-- One page with the four things that anybody wants to know, in that order. What they
+		-- have picked up comes under it.
 		local night=s.night
 		local act=Pages.night[night.act] or Pages.night[1]
+		local climb=climbing(s)
+		if climb then act=Pages.climb end
 		page.key=if g.pending then "Power moving to "..(ctx.rules.Rooms[g.pending.room] or g.pending.room) else "For the relief crew"
 		page.calm=not g.pending
-		page.title=if id=="Rejoin" then "Back on duty" else Pages.sheet.title
-		local _,_,count=roster(s,ctx)
-		local lead=if id=="Rejoin" then "Relief crew." else act.says
-		local climb=climbing(s)
-		if climb then act,lead=Pages.climb,Pages.climb.says end
-		local band=s.cargo and s.cargo.Band
-		if night.act==6 and not climb then
-			if l.armed then lead="The lift is armed."
-			elseif band and band.slot==0 and (band.state=="Loose" or band.state=="Settling") then
-				lead="Wristband on the floor. "..(ctx.rules.Rooms[band.room] or "Passage").."."
-			end
-		end
+		page.title=if id=="Rejoin" then (if p.session==1 then "You're late" else "Back on duty") else "Journal"
+		page.answers=answers(ctx,act)
 		if id=="Rejoin" then
-			if p.session==1 then page.title="You're late" end
-			if not climb then lead..=" It's blind. It hears everything." end
 			local friends={}
 			for slot=1,4 do
 				local mate=s.crew[tostring(slot)]
@@ -524,24 +788,11 @@ function Pages.get(book)
 					table.insert(friends,short(mate.name).." — "..room)
 				end
 			end
-			if #friends>0 then lead..="   "..table.concat(friends,"   ") end
+			if #friends>0 then table.insert(page.answers,1,{"Your crew",table.concat(friends,"   ")}) end
 		end
-		local hands=count
-		if night.act==3 then
-			hands=0
-			for _,mate in s.crew do
-				if mate.connected and mate.life=="Up" then hands+=1 end
-			end
-		end
-		page.copy=lead.."\n\n"..(if climb then Pages.climb.task else orders(ctx,hands))
-		-- The last listener still has the numbers their friends wrote down.
-		if night.act==3 and hands==1 and count>1 and nextUp(night)=="digits" and night.dial and night.dial.heard then
-			page.copy..="\n"..table.concat(night.dial.heard:gsub("-","_"):split("")," ")
-		end
-		local help=not climb and plainly(ctx,night.plain)
-		if help and night.plain.recover then
-			page.copy=lead.."\n\n"..help
-		elseif help then page.copy..="\nDispatch:  "..help end
+		local lines={}
+		for _,pair in page.answers do table.insert(lines,pair[1].."\n"..pair[2]) end
+		page.copy=table.concat(lines,"\n\n")
 		page.scrawl,page.second=act.scrawl,act.second
 		if night.act==6 and l.heavy and not climb then
 			page.scrawl,page.second="too heavy","aim out. hold Drop on the band"
@@ -550,10 +801,6 @@ function Pages.get(book)
 			if night.facts[note[1]] and night.task~=note[1] then page.scrawl,page.second=note[2],note[3] break end
 		end
 		if id=="Rejoin" then row("Acknowledge","",ready) end
-		for i=1,night.act-1 do
-			local entry=row(Pages.night[i].short,"",function() end)
-			entry.done=true
-		end
 		if l.armed and not climb and l.missing~="" and p.aboard and not l.signed[tostring(p.slot)] and p.life=="Up" then
 			row("Bring "..l.missing.." up","Hold 2 s",function()ctx.send("Sign",nil,l.missing)end,"Most of you have to sign.",true)
 		end
@@ -564,7 +811,8 @@ function Pages.get(book)
 				rows[#rows].revision=sig.revision
 			end
 		end
-		page.notes=found(s)
+		local notes=found(s)
+		page.notes=if notes=="" then "" else "Notes you found\n\n"..notes
 		if p.medkit then page.notes="You have a medkit."..(if page.notes=="" then "" else "\n\n"..page.notes) end
 		row("How to play","",nextPage("Guide")).small=true
 		row("Settings","",nextPage("Settings")).small=true
@@ -736,13 +984,20 @@ function Pages.get(book)
 		row("Chase music",(score*20).."%",function()prefs.score=(if score==0 then 5 else score-1)/5 end)
 		row("Radio captions",if prefs.speech==false then "Off" else "On",function()prefs.speech=prefs.speech==false end)
 		if ctx.rules.Ears then toggle("Creature hears mic","mic","Only loudness. Voice chat stays on.") end
+		if s.night then row("Goal on screen",if prefs.goal==false then "Off" else "On",function()prefs.goal=prefs.goal==false end,"What to do now, in the top left corner.") end
 		toggle("Creature captions","subtitles","Writes down the sounds it makes.")
 		toggle("Edge warning","tell","A mark at the screen edge when it goes for you.")
 		if not s.night then row("Task guide",if prefs.guidance==false then "Off" else "On",function()prefs.guidance=prefs.guidance==false end,"Points to your next job.") end
+		row("Name tags",if prefs.tags==false then "Off" else "On",function()prefs.tags=prefs.tags==false end,"Names over your crew.")
 		row("Text size",math.floor(100*prefs.scale).."%",function()prefs.scale=if prefs.scale==1.5 then 1 else prefs.scale+.25 end)
 		toggle("High contrast","contrast")
 		toggle("Reduce motion","reduced","No flicker, shake or strobing.")
 		prefs.muted=prefs.muted or {}
+		local steps={[-1]="Darker",[0]="Normal",[1]="Brighter",[2]="Brightest"}
+		row("Brightness",steps[prefs.brightness or 0] or steps[0],function()
+			local n=prefs.brightness or 0
+			prefs.brightness=if n>=2 then -1 else n+1
+		end,"The whole picture, torch and all.")
 		row("Room lights",if prefs.lamps=="Dim" then "Fewer" elseif prefs.lamps=="Full" then "All" else "Auto",function()
 			prefs.lamps=if not prefs.lamps then "Dim" elseif prefs.lamps=="Dim" then "Full" else nil
 		end)
@@ -772,8 +1027,10 @@ function Pages.get(book)
 		page.title=if walked then "You got out." else Pages.verdict(r)
 		page.won=r.won
 		if s.night and not r.won then
-			-- The reason, on black, and then the lift again. There is nothing to press.
+			-- The reason on black, what to do about it, and then the lift again. There is nothing
+			-- to press.
 			page.bare=true
+			page.copy=if r.reason=="No crew aboard" or r.cause=="Time" then "" else Pages.advice(if r.reason=="Lift fell" then "Fell" else r.cause,ctx)
 		elseif r.won then
 			local t=math.floor(r.when)
 			page.copy=("%d min %02d s down there."):format(t//60,t%60)

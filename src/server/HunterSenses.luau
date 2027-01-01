@@ -452,9 +452,9 @@ function Senses:feet(p, here)
 	end
 end
 
--- Lungs run on the shift clock. Holding them stops every sound at once, and
--- letting go is itself a breath, there and then. Under its own out-breath it
--- hears none of them.
+-- Lungs run on the shift clock. Holding them stops every sound at once. Let go of
+-- before they are empty they are silent until airTo, and a little over. Under its own
+-- out-breath it hears none of them.
 function Senses:breathe(p, here)
 	local now, slot = self.ctx.now, p.slot
 	local lungs = self.lungs[slot]
@@ -470,7 +470,14 @@ function Senses:breathe(p, here)
 		-- The instant they let go, not the thought that noticed it.
 		at = if p.airAt and p.airAt ~= lungs.edge and p.airAt <= now then math.max(p.airAt,now-.2) else now
 		lungs.held, lungs.timed = nil, self:covered(at)
+		if Rules.quiet(p,at) then
+			-- What has been saved up is what they have: a tap saves nothing.
+			lungs.rest = p.airTo + math.min(Rules.Spare,p.airTo - at)
+			lungs.at = math.max(lungs.at,lungs.rest)
+			return
+		end
 	else
+		if now + 1e-6 < (lungs.rest or 0) then return end
 		lungs.at = math.min(lungs.at,now + period)
 		if now + 1e-6 < lungs.at then return end
 		at = lungs.at

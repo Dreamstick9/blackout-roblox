@@ -28,7 +28,7 @@ function Kit:track(light,priority,own)
 	if self.lamps[light] then return end
 	self.serial+=1
 	local casts=light.Shadows and not own
-	self.lamps[light]={lamp=light,id=self.serial,priority=priority or 0,casts=casts,
+	self.lamps[light]={lamp=light,id=self.serial,priority=priority or 0,casts=casts,own=own==true,
 		reach=light.Range,shown=if not self.live and light.Enabled then light.Brightness else 0}
 end
 
@@ -86,6 +86,9 @@ end
 
 local function output(self,row)
 	local lamp=row.lamp
+	-- A torch is in a hand and not on a wall. It waits for no other lamp before it may come up,
+	-- or a switch answers a third of a second late and every dip comes back in jerks.
+	if row.own then return end
 	if row.untilFlash and self.clock>=row.untilFlash then endFlash(row) end
 	if not lamp.Enabled then
 		row.shown,row.rising=0,false

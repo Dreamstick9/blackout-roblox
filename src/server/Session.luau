@@ -18,6 +18,7 @@ local Stores=require(script.Parent.Stores)
 local CheckpointStore=require(script.Parent.CheckpointStore)
 local Drawers=require(script.Parent.Drawers)
 local Haul=require(script.Parent.Haul)
+local Returns=require(script.Parent.Returns)
 local Contracts=require(game:GetService("ReplicatedStorage").Blackout.Contracts)
 local RailPath=require(game:GetService("ReplicatedStorage").Blackout.RailPath)
 local Session={}
@@ -319,6 +320,7 @@ function Session:reset(phase)
 	self.preparing=true
 	self.now=0
 	self.lastCaught=nil
+	self.quarry=nil
 	self.deaths={}
 	if previous~="Lost" or phase~="Active" then self.losses,self.afterKill={},nil end
 	if self.presence then self.presence:reset(previous=="Lost" and phase=="Active") end
@@ -595,15 +597,19 @@ function Session:muster()
 	for _,slot in back do self.emit("BackOnShift",self.car.Position,tostring(slot)) end
 end
 
--- Progress belongs only to the people already dead when it happened.
--- Keep their seats pending if the creature is visiting the bay.
-function Session:returnCrew(progress)
-	if not self.night or self.phase~="Active" or self.climbing or not next(self.deaths) then return end
+-- Progress belongs only to the people already dead when it happened. Everybody else is
+-- back when Returns says, and nothing it does can make that later. how is true for
+-- progress, and "Halt" from The Climb at the stuck floor.
+function Session:returnCrew(how)
+	if not self.night or self.phase~="Active" or not next(self.deaths) then return end
+	if self.climbing and how==true then return end
 	local due=false
 	local earned=false
 	for id,death in self.deaths do
-		if not death.due and (progress or self.now-death.at+(death.waited or 0)>=240) then
-			-- A return may be earned while the bay is unsafe, even across a transfer.
+		local back=Returns.time(self,death)
+		if death.back~=back then death.back,self.dirty=back,true end
+		if not death.due and (how or type(back)=="number" and self.now>=back-1e-6) then
+			-- It is theirs, even across a transfer.
 			self.night.kept["ReturnDue"..id]="1"
 			earned=true
 			death.due=true
@@ -611,9 +617,7 @@ function Session:returnCrew(progress)
 		if death.due then due=true end
 	end
 	if earned then self.checkpoint:mark(self.night:row()) end
-	if not due or self.shift.started or self.finaleDark or self.standing()==0 then return end
-	local at=self.hunter.position
-	if at and (self.roomAt(at)=="L09" or (at-self.car.Position).Magnitude<40) then return end
+	if not due or not Returns.anybody(self) then return end
 	for id,death in self.deaths do
 		if not death.due then continue end
 		self.deaths[id]=nil
@@ -623,17 +627,22 @@ function Session:returnCrew(progress)
 	for _,p in self.crew do
 		if not p.death or not p.death.due then continue end
 		p.life,p.death,p.cause,p.lastLife="Up",nil,nil,nil
-		p.stirred,p.lastPose,p.immuneUntil=self.real,nil,self.now+2
+		p.stirred,p.lastPose,p.immuneUntil=self.real,nil,self.now+Returns.Safe
 		self.motion:freshLungs(p)
 		self.hands:freshTorch(p,START_CHARGE)
 		p.cellAt,p.airAt,p.windAt=self.now,self.now,self.now
+		local at=self.car.Position
 		if bind(p) then
 			Motion.free(p)
 			p.hum.AutoRotate=true
-			self:position(p,self.world.Spawns[tostring(p.slot)].CFrame)
+			self:position(p,Returns.place(self,p))
 			p.root.Parent:SetAttribute("Condition","Up")
+			at=p.root.CFrame.Position
+		elseif p.connected then
+			-- Still between two bodies. The next one goes where this one would have gone.
+			p.lastPose=Returns.place(self,p)
 		end
-		self.emit("BackOnShift",self.car.Position,tostring(p.slot))
+		self.emit("BackOnShift",at,tostring(p.slot))
 	end
 	weigh(self)
 	self.checkpoint:mark(self.night:row())
@@ -1064,9 +1073,13 @@ function Session:advance(dt,beforeEdge,finish)
 	if not climbing then self:population() end
 	if climbing then
 		-- The Climb tells it what to do, and steps it.
+		self.quarry=nil
 	elseif self.allowHunter then
 		self.hunter:tick(dt)
 		if self.second then self.second:tick(dt) end
+		-- Whoever he is after has to know it at once, and when it is over.
+		local quarry=self.hunter.quarry and self.hunter:quarry()
+		if quarry~=self.quarry then self.quarry,self.dirty=quarry,true end
 	elseif self.hunter.mode=="Grip" then
 		-- Disabling patrol cannot cancel a committed catch.
 		self.hunter.combat:update()
@@ -1240,9 +1253,10 @@ function Session:snapshot()
 			life=p.life,medkit=p.medkit,selfAidUntil=p.selfAidUntil,selfAidUsed=p.selfAidUsed,hand=p.hand,belt={p.belt[1] or "",p.belt[2] or ""},selected=p.selected,
 			room=p.room,consent=p.consent,lamp=p.lamp,lampSeq=p.lampSeq,sprint=p.sprint,crouch=p.crouch,
 			breath=p.breath,air=mark(p.air),airAt=mark(p.airAt),airTo=mark(p.airTo),winded=p.winded,
+			wind=mark(p.legs.wind),windAt=mark(p.legs.at),gait=p.legs.gait,push=p.push,
 			cell=mark(p.cell),cellAt=mark(p.cellAt),winding=p.winding,torch=p.torch,hide=p.hide,
 			struggle=if not self.night and p.life=="Grabbed" then p.struggle else nil,
-			fatalAt=p.fatalAt,death=p.death,
+			fatalAt=p.fatalAt,death=p.death,hunted=self.quarry==i,
 			credits=self.stores.hooks[i].credits,charges=p.charges,scanAt=p.scanAt,
 			waking=p.waking,cause=if p.waking or p.death then p.cause else nil,level=p.level,
 			hold=if h then {id=h.id,seq=if h.kind~="Haul" then h.seq else nil,start=h.start,finish=h.finish,haul=if h.kind=="Haul" then true else nil,

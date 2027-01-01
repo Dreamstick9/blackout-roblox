@@ -1339,6 +1339,20 @@ function Search:nextDrawer()
 	return nil
 end
 
+-- The next place worth opening: where the fuse is once that is settled, and until then the
+-- first that is still shut. Its room and its name.
+function Search:target(name)
+	local plan=self.plan
+	if not plan then return nil end
+	if name=="fuse2" then return plan.away,plan.second end
+	local id=self:signed()
+	if id and (plan.room or plan.sign) then return plan.room or plan.sign,id end
+	for _,site in sites do
+		if plan.holds[site.id]=="Shut" and site.id~=plan.clear then return site.room,site.id end
+	end
+	return nil
+end
+
 function Search:where(name)
 	if not self.plan then return nil end
 	return if name=="fuse1" then self.plan.room or self.plan.sign elseif name=="fuse2" then self.plan.away else nil

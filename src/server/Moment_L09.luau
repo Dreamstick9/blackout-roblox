@@ -56,6 +56,18 @@ function Bay:resetGate()
 	self.row=c.haul:add(ID,{
 		part=handle,room="L09",label="Slide gate shut",solver="Slide",hands=1,catch=false,
 		can=function(p) return ready(c,p) end,
+		-- It goes no further than that for as long as he is up there, and what brings him
+		-- down is a noise somewhere else. The chain by the far wall makes one. In the light he
+		-- does not come down for anything, and nobody is sent to that chain for nothing: he has
+		-- had enough of it by himself after a minute. See GIVE in Rider.
+		why=function(row)
+			local rider=c.night.rider
+			if row.at<REST-.02 or c.shift.armed or not rider or not rider.bars then return nil end
+			-- Only to ask does not call for his fingers.
+			if not (if #row.hands>0 then rider:bars() else rider:wouldBar()) then return nil end
+			if c.grid:ward("L09") then return "he holds it from the roof: wait, he lets go soon",nil,true end
+			return "he holds it from the roof: make a noise over there",if c.handles.RiderChain then "RiderChain" else nil,true
+		end,
 		-- They push against his, and the end that shows it is told how hard.
 		onMove=function(row)
 			local rider=c.night.rider

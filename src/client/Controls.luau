@@ -158,9 +158,15 @@ end
 -- Everything that is drawn and heard of them reads the one row, so that is where it goes.
 local function feet(self)
 	self:plain()
-	local ctx, words = self.ctx, self.words
+	local ctx, words, legs = self.ctx, self.words, self.tired
 	local me = ctx.me
-	if not words or not me then return end
+	if not me then return end
+	-- Out of breath here is out of breath, for everything that asks the row about it.
+	if legs and (me.winded == true) ~= legs.winded then
+		self.over = {row = me, told = {winded = me.winded}, mine = {winded = legs.winded}}
+		me.winded = legs.winded
+	end
+	if not words then return end
 	for key, field in FEET do
 		local said = words[key]
 		if not said then continue end
@@ -851,7 +857,9 @@ function Controls:press(raw: string, contact: InputObject?, again: any?)
 			bodily(self, "Breath", false)
 			bodily(self, "Wind", false)
 		end
-		edge.latch = ctx.settings.latch
+		-- Low and the breath are one thumb on a pad, and whoever is hunted needs the two of them.
+		local thumb = key == "Crouch" and ctx.mode() == "Gamepad" and (not ctx.keys or ctx.keys:gripTap("Crouch"))
+		edge.latch = ctx.settings.latch or thumb
 		motion(self, if key == "Sprint" then "Crouch" else "Sprint", false)
 		motion(self, key, not (edge.latch and self.movement[key]))
 		return
@@ -1051,6 +1059,11 @@ function Controls:release(raw: string, cancelled: boolean?)
 				if ctx.hud.spent then ctx.hud:spent() end
 				return
 			end
+			-- It says to hold it, and they tapped it. That is not a wish for the dark.
+			if me.lamp and ctx.torchSign and ctx.torchSign:asking() then
+				say(ctx, "keep holding")
+				return
+			end
 			local seq=ctx.send("Lamp")
 			if seq then
 				self.lamps:press(seq)
@@ -1217,6 +1230,59 @@ local function posture(self, root, dt)
 	end
 end
 
+-- How much running is left, counted here by the same rule as there and from the same press. So
+-- the line on the screen and the feet answer at the key. The server's own count is half a trip
+-- behind, and once it has had the time to hear of the last change it is the one that is right.
+local function tire(self, dt, boosting)
+	local ctx, me, rules, clock = self.ctx, self.ctx.me, self.ctx.rules, os.clock()
+	local legs = self.tired
+	if not legs then
+		legs = {wind = rules.SprintAir, rest = 0, winded = false, push = false, gait = "Still", at = clock, pushed = me.push == true}
+		self.tired, ctx.stamina = legs, legs
+	end
+	-- Up there, and with the needle in them, nobody runs out of it.
+	legs.free = climbing(ctx) or boosting
+	if legs.free then
+		legs.wind, legs.rest, legs.winded, legs.push, legs.seen, legs.at = rules.SprintAir, 0, false, false, nil, clock
+		return
+	end
+	local root = body(ctx)
+	local gait = rules.gait(self.stride, (root.AssemblyLinearVelocity*FLAT).Magnitude, me.crouch == true or me.hide ~= nil)
+	local was = legs.winded
+	if gait ~= legs.gait then legs.gait, legs.at = gait, clock end
+	rules.tire(legs, dt, gait, false)
+	-- Nobody runs with a load in both hands. The key does nothing then, so it is said why: once
+	-- for a press, or for a load that is picked up with the key down.
+	if not (me.sprint and me.hand) then self.laden = nil
+	elseif not self.laden and gait == "Walk" and clock - (self.ladenAt or -math.huge) > 6 then
+		self.laden, self.ladenAt = true, clock
+		say(ctx, "Too much to run with")
+	end
+	-- A row without a count in it has nothing to put right.
+	if me.wind == nil then return end
+	local ping = if ctx.player.GetNetworkPing then ctx.player:GetNetworkPing() else 0
+	local told = rules.windLeft(me, ctx.now() + ping)
+	if legs.winded and not was then legs.spentAt, legs.seen = clock, nil end
+	if me.push == true and not legs.pushed then
+		-- There is a little more in them after all. Only the server knows when.
+		legs.pushedAt, legs.winded, legs.wind, was = clock, false, told, false
+	end
+	legs.pushed = me.push == true
+	if heard(self, "winded") == true then
+		if not legs.winded and not was then legs.wind, legs.spentAt = math.min(legs.wind, told), clock end
+		legs.winded, legs.seen = true, true
+	elseif was and (legs.seen or clock - (legs.spentAt or clock) > patience(ctx)) then
+		-- They may run again when it says so, or it has never said that they may not.
+		if not legs.seen then legs.wind = told end
+		legs.winded, legs.seen = false, nil
+	elseif was then legs.winded = true end
+	if clock - legs.at > patience(ctx) then
+		local off = told - legs.wind
+		local most = dt * math.max(0.5, 3*math.abs(off))
+		legs.wind += math.clamp(off, -most, most)
+	end
+end
+
 -- Before every step of the physics, after whatever has come over the line. They own their own
 -- body, so what is written here is what it does now. The server writes its own number as well,
 -- a trip later and in small steps, and the body never gets to see that one.
@@ -1225,19 +1291,21 @@ function Controls:legs(dt: number)
 	local s, me = ctx.state, ctx.me
 	local character = root and root.Parent
 	if not s or not me or not hum or not character or hum.Parent ~= character then
-		self.stride = nil
+		self.stride, self.tired, ctx.stamina = nil, nil, nil
 		return
 	end
 	if s.phase ~= "Active" then
+		self.tired, ctx.stamina = nil, nil
 		-- In the lobby and in practice the server says it, once.
 		if self.stride then self.stride, hum.WalkSpeed = nil, 0 end
 		return
 	end
 	feet(self)
 	local rules, want = ctx.rules, 0
+	local boosting = (me.boostUntil or 0) > ctx.now()
 	-- While the server carries the body itself, over a rail or into a locker, it goes nowhere.
 	if active(ctx) and not root.Anchored then
-		want = rules.wanted(me, climbing(ctx), (me.boostUntil or 0) > ctx.now(), s.night ~= nil and (s.night.act or 1) > 1,
+		want = rules.wanted(me, climbing(ctx), boosting,
 			character:GetAttribute("Brush"), root.AssemblyLinearVelocity*FLAT, root.CFrame.LookVector)
 	end
 	-- It may know something that is not known here. It gets its way after a trip there and back.
@@ -1249,6 +1317,7 @@ function Controls:legs(dt: number)
 	end
 	self.stride = rules.ramp(self.stride or hum.WalkSpeed, want, dt)
 	if math.abs(hum.WalkSpeed - self.stride) > 0.01 then hum.WalkSpeed = self.stride end
+	if active(ctx) then tire(self, dt, boosting) end
 end
 
 function Controls:step(dt: number)
@@ -1266,10 +1335,12 @@ function Controls:step(dt: number)
 	local rehearsal=inBay(ctx)==true
 	if epoch ~= self.epoch or life ~= self.life or rehearsal~=self.rehearsal then
 		self.rehearsal=rehearsal
+		local fresh = epoch ~= self.epoch
 		self.epoch, self.life = epoch, life
 		neutral(self)
 		self.released = nil
 		self.lungs, ctx.lungs = nil, nil
+		if fresh then self.tired, ctx.stamina = nil, nil end
 		-- Somebody who has been holding on to the run key since they fell is still holding it.
 		local raw, edge
 		if ctx.climb and (ctx.climb.on or ctx.climb.fell) then

@@ -15,6 +15,8 @@
 --   three  the wheel is louder than anything it can hear, so it comes in and goes
 --          round the engine by hand, and comes back to the wheel along the wall. Let
 --          go, and the light goes with the wheel, and in three seconds it can hear
+-- A third is eight seconds, and it is longer than that on its way. What it does is what it
+-- set out to do, in the third that it set out in.
 --
 -- Two other modules have a part in it, and without them it is all as it was:
 --   night.cylinders   leak() is what a lap is worth for as long as one of the three spits.
@@ -31,6 +33,7 @@
 --     laps    laps a second for a quiet pair of hands                         1
 --     label room can      as for any Haul row
 --     piece   false for a handle that already has something to hold
+--     why     as for any Haul row
 --     onLap(drum,kind,p) onThird(drum,n,p) onDone(drum,p)
 -- and it has row, position, third, work (laps done, in wheels, and a hurried one
 -- twice), last (whose hands were on it last), range(), held(), weigh(gain, light),
@@ -50,9 +53,10 @@ local THIRDS=3
 
 -- What Contracts says is for the whole wheel. For one pair of hands a third takes as long.
 local GAIN=1/3
--- Two people turn it nearly twice as fast as one, so a bigger crew is given a stiffer
--- engine. Two on it are never slower than somebody alone, and one of them can still do it.
-local STIFF={1,1.5,1.65,1.8}
+-- One of them by himself has it round in 24 seconds, however many they are. With two on it
+-- it goes nearly twice as fast and is this much stiffer, which makes 19: always quicker than
+-- one, and long enough for what comes to lend a hand.
+local PAIR=1.45
 -- Dispatch says about once a second, and so it is.
 local LAPS=1
 -- It hangs on a wall, and three of the four ways in are behind whoever turns it. They stand
@@ -104,18 +108,24 @@ local HELPS,STILL_OWED,SOON={.02,.05},{.06,.12},3
 local AFTER={Quiet={.36,.5},Lured={.5,.7},Hunt={.16,.26}}
 -- Two of them have it round in less time than one, so it comes for more people sooner.
 local CROWD={1,.7,.55,.45}
--- How long the walk there takes, by third. The last of it is slow, so that it is
--- heard for as long as it takes to do something about it. With a hand to lend it comes
--- straight in.
-local WALK={{10,14},{7,9},{5,7}}
-local STRAIGHT={5,6.5}
+-- How long the walk there takes, by third. A third is eight seconds for one of them. The
+-- last of it is slow, so that it is heard for as long as it takes to do something about it.
+-- With a hand to lend it comes straight in.
+local WALK={{4,5.5},{3.5,5},{3.5,5}}
+local STRAIGHT={4,5}
 -- And how far off it is when it first hears of it, on foot.
-local FROM={130,95,80}
-local EARSHOT,CREEP=50,{6,7.5}
--- A wheel that somebody is in a hurry with. How much of all that time it takes then.
+local FROM={60,54,50}
+-- Within earshot it is slower, and still there before the wheel is round: otherwise somebody
+-- who only turns has all of it done before it has had a word in it.
+local EARSHOT,CREEP=50,{4,5}
+-- It stands for a moment before it runs, see Poise in HunterRules.
+local SURE=3.3
+-- A wheel that somebody is in a hurry with is round in twelve seconds. How much of all that
+-- time it takes then.
 local HASTE=.6
--- Seconds in the doorway before a wheel that is still going round is a person.
-local GRACE=3
+-- Seconds in the doorway before a wheel that is still going round is a person. The second is
+-- for one that is in a hurry, and can be nothing else.
+local GRACE,RUSHED=3,.8
 local PATIENT=40
 -- Between two visits there is nobody. Not a step, not a doorway with something
 -- in it. Out of sight and this far off, it has left.
@@ -219,7 +229,7 @@ function Flywheel.drum(ctx,id,options)
 	if options.piece~=false then self.piece=bolt(ctx,id) end
 	sound(ctx,id,part)
 	self.row=ctx.haul:add(id,{solver="Spin",part=part,at=at,gain=self.gain,laps=options.laps or LAPS,hum=hums[math.min(third+1,#hums)],
-		label=options.label or "Turn wheel",room=options.room,can=options.can,
+		label=options.label or "Turn wheel",room=options.room,can=options.can,why=options.why,steps=THIRDS,
 		onEvent=function(_,name,p) self:event(name,p) end,
 		onDone=function(row,p)
 			-- Nothing left over from the last lap to be heard a moment later.
@@ -314,6 +324,7 @@ function Drum:remove()
 end
 
 -- The act -----------------------------------------------------------------------------
+local leaking,idles
 function Flywheel.new(ctx)
 	local handle=assert(ctx.handles[WHEEL],"No crank in Generator")
 	bolt(ctx,WHEEL)
@@ -337,14 +348,39 @@ local function owe(self,why)
 	self.promised=self.owed
 end
 
+-- One of the three spits, and the wheel does next to nothing. It is said from the first moment
+-- until it is shut, with the lever that it is about. After TRIES laps of that,
+-- which is long enough for him to have heard it, the handle kicks and is out of their hands:
+-- nobody turns a wheel for ever to find out.
+local SPITS,TRIES="a valve is open: pull its lever first",6
+function leaking(self)
+	local cylinders=self.ctx.night.cylinders
+	if not cylinders or cylinders:leak()>=1 then return nil end
+	for i=1,THIRDS do if cylinders.open and cylinders.open[i] then return SPITS,"Cylinder"..i,true end end
+	return SPITS,nil,true
+end
+function idles(self,drum)
+	local words,about=leaking(self)
+	if not words then self.wasted=0 return end
+	self.wasted=(self.wasted or 0)+1
+	if self.wasted<TRIES then return end
+	self.wasted=0
+	local haul=self.ctx.haul
+	for _,hand in table.clone(drum.row.hands) do haul:drop(hand.p,true) end
+	haul:tell(WHEEL,words,about)
+	self.ctx.emit("Haul",drum.position,"ratchet/"..WHEEL.."/0")
+end
+
 local function begin(self)
 	local ctx,facts=self.ctx,self.facts
 	local done=0
 	for n=1,THIRDS do if facts["third"..n] then done=n end end
 	local load=math.clamp(ctx.standing(),1,4)
 	self.load=load
-	self.wheel=Flywheel.drum(ctx,WHEEL,{at=done/THIRDS,room=ROOM,gain=GAIN/STIFF[load],
+	self.wheel=Flywheel.drum(ctx,WHEEL,{at=done/THIRDS,room=ROOM,gain=GAIN,
 		can=function(p) return ctx.night.act==2 and p.life=="Up","It is turning" end,
+		why=function() return leaking(self) end,
+		onLap=function(drum) idles(self,drum) end,
 		onThird=function(drum,n,p)
 			if n>=THIRDS then return end
 			ctx.night:fact("third"..n,p and p.slot)
@@ -360,6 +396,7 @@ local function begin(self)
 	self.owed=between(self,FIRST[done+1])/THIRDS
 	-- Whoever has only just got here has not been idle.
 	self.visits,self.sentAt,self.leftAt,self.roamAt=0,nil,ctx.now,nil
+	self.came,self.sure=nil,nil
 end
 
 -- The engine has it from here. Nobody has to touch anything again.
@@ -546,6 +583,9 @@ local function ended(self,beats,serial,result)
 	else
 		loose(self,beats)
 		owe(self,"Hunt")
+		-- It had been listening to them, and they are at it again. In the last third as well it
+		-- has no need to feel for them: it knows. That long it has to be up and running.
+		if self.came and self.came<THIRDS then self.sure=ctx.now+SURE end
 	end
 end
 
@@ -582,6 +622,8 @@ local function spitting(self)
 	return cylinders~=nil and cylinders:leak()<1
 end
 
+local function rushed(self) return self.wheel.row.state.hurry>.5 end
+
 -- Somebody has to be in the building before they can walk across it.
 local function send(self,beats,here)
 	local now=self.ctx.now
@@ -605,12 +647,15 @@ end
 -- To the door and no further. It is asked to come for a piece of floor just short
 -- of the wheel, and what the wheel is doing by then is judged here.
 function come(self,beats,creeping)
-	local n=math.min(self.wheel.third,THIRDS-1)+1
+	-- It does what it set out to do. A third is over in eight seconds, and it is longer than
+	-- that on its way: what it meant to do in the second third it does in the last one as well.
+	if not creeping or not self.came then self.came=math.min(self.wheel.third,THIRDS-1)+1 end
+	local n=self.came
 	if not creeping then self.visits+=1 end
 	self.arrivedAt,self.creeping=nil,creeping
 	local actor=self.ctx.hunter
 	local within=if creeping then CREEP else WALK[n]
-	if self.wheel.row.state.hurry>.5 then
+	if rushed(self) then
 		-- Two hands turn the drum faster. Reach the door before the last
 		-- third drowns out a pair that never stopped to listen.
 		local haste=if self.wheel.row.hands[2] then HASTE/1.2 else HASTE
@@ -793,7 +838,10 @@ end
 function thoughts.Lid(self,beats,_,s)
 	if s.kind~="Visit" then loose(self,beats) return end
 	if s.stage=="Come" then
-		if s.now-self.since>PATIENT then beats:stop() end
+		if s.now-self.since>PATIENT then beats:stop()
+		-- They have shut it while it was on its way, and are at the wheel again. Then it is the
+		-- wheel that it comes for, and not a lid with nothing to hear under it.
+		elseif not spitting(self) and s.loud>=HEARD then come(self,beats,true) end
 		return
 	end
 	if spitting(self) and s.loud>=HEARD then
@@ -818,14 +866,14 @@ function thoughts.Coming(self,beats,_,s)
 	self.arrivedAt=self.arrivedAt or s.now
 	if heard(self,s.here,s.gap,s.loud) then
 		-- Still being turned, or still turning. It would like to know who by.
-		if s.now-self.arrivedAt>=GRACE then
+		if s.now-self.arrivedAt>=(if rushed(self) then RUSHED else GRACE) then
 			beats:stop()
 			self.ctx.trace("Wheel","Going in")
 		end
 		return
 	end
 	if s.stage~="Wait" then return end
-	if s.last then
+	if self.came>=THIRDS then
 		ask(self,beats,"Near",{to=self.position,near=3.4,within={2,3.5},listen={4,7},leave="Stay"})
 	else
 		local to,near=beside(self,whom(self))
@@ -885,7 +933,12 @@ local function think(self,beats,actor)
 	-- its hands it does not let go of, to begin again with feeling for them.
 	local senses=actor.senses
 	local under=senses.current and senses.opener=="Touched" and senses:fresh(senses.current,here)
-	if s.last and not under and s.loud>=DEAF and s.gap<42 and self.phase~="Blind" and self.phase~="Rim" and self.ctx.roomAt(here)==ROOM
+	-- Somebody it was already running at when the second third went in does not get away by that,
+	-- and nobody does that it came to listen to.
+	local sure=self.sure~=nil and s.now<self.sure
+	self.after=actor.mode=="Chase" and (self.after or sure or not s.last)
+	local visiting=self.came and self.came<THIRDS and (self.phase=="Coming" or self.phase=="Near" or self.phase=="Feint" or self.phase=="Lid")
+	if s.last and not under and not self.after and not sure and not visiting and s.loud>=DEAF and s.gap<42 and self.phase~="Blind" and self.phase~="Rim" and self.ctx.roomAt(here)==ROOM
 		and not (self.phase=="Quiet" and owes(self))
 		and s.now>=self.askAt and not actor.vigil and not actor:busy()
 		and blind(self,beats,if ((here-FRONT)*flat).Magnitude>5 then here else nil) then return end
@@ -901,7 +954,7 @@ end
 function Flywheel:weigh()
 	local drum=self.wheel
 	if not drum then return end
-	local gain=GAIN/STIFF[math.clamp(self.ctx.standing(),1,4)]
+	local gain=GAIN/(if drum.row.hands[2] then PAIR else 1)
 	if self.helping and not self.liftAt then drum:weigh(gain*SOONER,LIGHTER) return end
 	local cylinders=self.ctx.night.cylinders
 	local worth=if cylinders then cylinders:leak() else 1

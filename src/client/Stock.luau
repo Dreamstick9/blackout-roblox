@@ -98,6 +98,12 @@ function U.field(ctx,action,pattern,touch)
 	if mode=="Touch" then return touch or "" end
 	return pattern:format(ctx.keys:label(mode,action))
 end
+-- As high as a line on glass may begin: y, or right under the bar that the platform has there.
+function U.top(ctx,y)
+	if not ctx.bar then return y end
+	local _,_,bottom=ctx.bar()
+	return math.max(y,bottom or 0)
+end
 -- Names are typed by strangers. Everything else in a line may carry marks.
 function U.safe(text)
 	return (text:gsub("[&<>]",{["&"]="&amp;",["<"]="&lt;",[">"]="&gt;"}))
@@ -172,7 +178,8 @@ function Line:step(dt,settings)
 	if a==self.drawn and self.edged==self.bold then return end
 	self.drawn,self.edged=a,self.bold
 	self.t.TextTransparency,self.shade.TextTransparency=1-a,1-a*.6
-	self.t.TextStrokeTransparency=1-a*(if self.bold then 1 else .28)
+	-- Ivory on a lit steel wheel is nothing without an edge to it.
+	self.t.TextStrokeTransparency=1-a*(if self.bold then 1 else .7)
 	self.t.Visible,self.shade.Visible=a>0,a>0
 end
 -- The wanted spot, and the spot left over by thumbs and buttons.

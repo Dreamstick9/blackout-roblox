@@ -23,15 +23,15 @@ local KNOWN=3
 local SHORT=.5
 -- Optional captions. What was heard, never what to do about it.
 local captions={
-	CrawlerBrush={"skin on metal",.68},CrawlerChase={"it is running",1.1},CrawlerWake={"a grille shifts",1.2},CrawlerStep={"dragging",.34},
+	CrawlerBrush={"skin on metal",.68},CrawlerChase={"he is running",1.1},CrawlerWake={"a grille shifts",1.2},CrawlerStep={"dragging",.34},
 	CrawlerPlant={"claws dig in",1.1},CrawlerLock={"claws lock",.85},CrawlerPounce={"a lunge",.31},
-	CrawlerMiss={"it hits the floor",.71},CrawlerGrip={"it has someone",1.4},CrawlerHiss={"a hiss",.75},CrawlerStun={"it staggers",1.2},
-	CrawlerRetreat={"backing away",.8},CrawlerRelease={"it lets go",.83},CrawlerDown={"a body falls",.9},
-	CrawlerListen={"it stops moving",1.6},CrawlerLurk={"slow breathing",1.6},CrawlerSiege={"nails on the door frame",1.6},
+	CrawlerMiss={"he hits the floor",.71},CrawlerGrip={"he has someone",1.4},CrawlerHiss={"a hiss",.75},CrawlerStun={"he staggers",1.2},
+	CrawlerRetreat={"backing away",.8},CrawlerRelease={"he lets go",.83},CrawlerDown={"a body falls",.9},
+	CrawlerListen={"he stops moving",1.6},CrawlerLurk={"slow breathing",1.6},CrawlerSiege={"nails on the door frame",1.6},
 	CrawlerCheck={"an ear against steel",1.8},CrawlerReach={"skin burning",1},CrawlerFound={"a locker torn open",1.2},
 	Gasp={"someone gasps",1},FinaleDark={"the power dies",1.6},
-	ClimbStep={"weight on the roof",.5},ClimbArm={"an arm draws back",.8},ClimbPinch={"it screams, and lets go",1.4},ClimbSnap={"a cable goes",1.4},ClimbLure={"it turns round",1},
-	ClimbBurst={"a wall comes in",1.4},ClimbRelease={"the gate starts to shut",1.6},ClimbClamber={"hands on the sill",1.4},ClimbDive={"it falls, screaming",1.6},
+	ClimbStep={"weight on the roof",.5},ClimbArm={"an arm draws back",.8},ClimbPinch={"he screams, and lets go",1.4},ClimbSnap={"a cable goes",1.4},ClimbLure={"he turns round",1},
+	ClimbBurst={"a wall comes in",1.4},ClimbRelease={"the gate starts to shut",1.6},ClimbClamber={"hands on the sill",1.4},ClimbDive={"he falls, screaming",1.6},
 	ClimbTop={"birds",3},
 }
 -- Each of the things it can break, as it sounds before it goes.
@@ -48,6 +48,7 @@ local replies={
 	{"^It wants the chemical","needs the chemical"},{"^It wants the wristband","needs the wristband"},
 	{"^It wants the reagent","needs the chemical"},{"^It wants the band","needs the wristband"},{"^Fit at ","not here"},
 	{"^Nothing left in it","no power here"},{"^Something is jammed","something is jammed"},{"^Half gone","half gone. more in Medical",3.2,true},
+	{"^Too much to run with","can't run with this",2.4,true},
 	{"^Offered to",""},{"^Received ",""},{"^Passed ",""},{"^Take .+ from %d",""},{"^Taken by","someone has it"},
 	{"^Medkit",""},{"^Lift charging",""},{"^Select ",""},{"^Unknown",""},{"^Another operator must",""},
 	{"^Already offered",""},{"^Waiting on another",""},{"^Handoff",""},{"^Offer ",""},{"^Shove to free",""},
@@ -206,12 +207,12 @@ end
 -- somebody is certain to be looking for the key.
 local function glassWind(ctx)
 	if ctx.mode()=="Touch" then return "Drop it, then hold Light" end
-	return U.keyed(ctx,"Drop","set it down, then wind the torch")
+	return U.keyed(ctx,"Drop","set it down, then charge the torch")
 end
 function HUD:spent()
 	local ctx=self.ctx
 	self.line=if ctx.rules.isGlass(ctx.me.hand) then glassWind(ctx)
-		elseif ctx.mode()=="Touch" then "hold Light to wind it" else U.keyed(ctx,"Light","to wind it",nil,true)
+		elseif ctx.mode()=="Touch" then "hold Light to charge it" else U.keyed(ctx,"Light","to charge it",nil,true)
 	self.expiry,self.lineAt=os.clock()+3,nil
 	-- The reminder has the same thing to say. One of them is enough.
 	local log=ctx.shown.wind
@@ -314,6 +315,12 @@ local function prompt(ctx)
 	end
 	-- With a page in front of them every key there is puts it away.
 	if p.hide or ctx.reading then return nil end
+	-- With the ticking band in hand every key throws it, whatever is under the sight.
+	local stage=climbing(ctx.state)
+	if p.hand=="Band" and stage then return nil end
+	-- The box, the band on the floor and the cranks are in BandGuide's large line, with the key.
+	-- The same key twice, in other words, is two things to do.
+	if stage=="Pull" and f and (f.id=="ClimbReader" or f.id=="Band" or f.kind=="Haul") then return nil end
 	if ctx.preview then
 		local kind=if ctx.input and ctx.input.charge and ctx.input.charge.key=="Drop" then "Drop" else "Throw"
 		if (ctx.uses[kind] or 0)<3 or ctx.preview=="Find clear floor" then return ctx.preview end
@@ -374,6 +381,10 @@ local function verb(ctx)
 	if not action then return words,words,tired end
 	local key=action.."/"..words
 	if ctx.state.night and plainly[lesson] and (ctx.uses["="..words] or 0)>=KNOWN then return "",key.."/mark" end
+	-- The big wheel brings nothing while a valve is open. WorkGauge says so and where to go, and
+	-- there is no key beside that for turning it all the same.
+	local wheel=ctx.focus and ctx.focus.id=="Crank" and ctx.focus.part
+	if wheel and wheel:GetAttribute("Why") then return "",key.."/mark" end
 	local firstFit=words=="Fit fuse" and not ctx.uses["=Fit fuse"]
 	if lesson and not firstFit and (ctx.uses[lesson] or 0)>=3 then return words,key.."/known",tired end
 	-- Dragging a friend out is a second choice on the same body.
@@ -512,6 +523,8 @@ local function noticed(ctx)
 	if ctx.dread then return ctx.known end
 	return ctx.threat
 end
+-- On somebody, and it may be them.
+local hunting={Chase=true,Plant=true,Lock=true,Pounce=true,Grip=true}
 -- What the lessons turn on: how long a glass has been carried without losing any, what
 -- has gone into a pocket, how long there has been a load in the hands, and how long a
 -- hand has been on a thing that could be hurried.
@@ -573,21 +586,13 @@ local function finale(ctx,self)
 	local l=ctx.state.lift
 	if climbing(ctx.state) then return false end
 	if not ctx.state.night or not l then return false end
+	-- It does not go with the gate open, whatever the lamps do. That is said first, unless he
+	-- is really there.
+	if l.gate then return false end
 	-- All three paths share the epoch/start occasion, including a late
 	-- FinaleDark cue arriving after the retry lesson is already on screen.
 	return l.dark==true or l.started~=nil and (self.lampsOut==l.started
 		or l.breatheAt~=nil and ctx.now()>=l.breatheAt-1e-9)
-end
--- How far a thing in the lift has got, and whether there is anybody else in there.
-local function handleAt(ctx,name)
-	local handles=ctx.world:FindFirstChild("Handles")
-	local h=handles and handles:FindFirstChild(name)
-	return h and h:GetAttribute("At") or 0
-end
-local function company(ctx)
-	local n=0
-	for _,q in ctx.state.crew do if q.connected and q.life=="Up" then n+=1 end end
-	return n>1
 end
 -- id, when it is due, when it has been learned, and the words. mild ones give way
 -- to anything above them and to a pair of working hands. One that yields gives way as
@@ -596,32 +601,15 @@ end
 -- is said once for each, or every so many seconds of it. times is how often it has to be
 -- done before it is learned, most how often it is said to somebody who will not, and
 -- least how long it stays for somebody who already has. holds is for what goes as soon as
--- it is not due. Nothing in here says how to move a hand, because nobody has to, and
--- nothing is about what they are in the building to do. Dispatch says that, and says it
--- again to whoever is getting nowhere.
+-- it is not due. Nothing in here says how to move a hand, because nobody has to. What they
+-- are in the building to do is GoalLine's, in the corner and for as long as it is so, and
+-- the breath is BreathLine's: that is said every time it matters, and before any of these.
 local lessons={
 	{id="level",
 		-- Open at the top and full to the brim. Said as the hands close on it.
 		due=function(ctx,p) return p.hand~=nil and ctx.rules.isGlass(p.hand) end,
 		done=function(_,_,_,self) return self.glass~=nil and os.clock()-self.poiseAt>POISED end,
 		words=function() return "keep it level" end},
-	{id="together",stay=5.5,
-		-- Holding on, with it right there, as its breath starts to go out. And in the
-		-- lift with the lamps gone, whatever they learned an hour ago.
-		due=function(ctx,p,now,self)
-			if finale(ctx,self) then return true end
-			local t=noticed(ctx)
-			return (ctx.localBreath==true or p.breath==true) and t and t.distance<=ctx.rules.Beside and not busy[t.mode]
-				and ctx.air and ctx.air()<ctx.rules.Air-2 and ctx.covered()>1.2
-		end,
-		done=function(ctx,p,now,self) return not finale(ctx,self) and not p.breath and (p.airTo or 0)>(p.airAt or 0) end,
-		again=function(ctx,p,now,self) return if finale(ctx,self) then "lift"..tostring(ctx.state.epoch).."/"..tostring(ctx.state.lift.started) else nil end,
-		words=function() return "breathe when it does" end},
-	{id="breath",
-		due=function(ctx) local t=noticed(ctx) return t and t.distance<=CLOSE and not busy[t.mode] end,
-		done=function(ctx,p) return ctx.localBreath==true or p.breath==true end,
-		-- Tapped, it is a gasp. The word says to stay on it.
-		words=function(ctx) return lesson(ctx,"Vault","to hold your breath","hold Breath",not ctx.settings.latch) end},
 	{id="hurry",yields=true,holds=true,stay=8,
 		-- Not with that thing about. It would hear them. On glass the word is on the button.
 		due=function(ctx,_,_,self)
@@ -631,6 +619,15 @@ local lessons={
 		done=function() return false end,
 		again=function(_,_,_,self) return "grip"..self.grips end,
 		words=function(ctx) return U.keyed(ctx,"Sprint","hurry") end},
+	{id="loud",yields=true,most=2,stay=4,apart=300,
+		-- The first time anybody runs, and once more much later, when he hears twice as far. It
+		-- is the one thing wrong with it. Never to somebody who is running for their life.
+		due=function(ctx)
+			local legs,t=ctx.stamina,noticed(ctx)
+			return legs~=nil and not legs.free and legs.gait=="Run" and not (t and hunting[t.mode])
+		end,
+		done=function() return false end,
+		words=function() return "running is loud. he hears it" end},
 	{id="pocket",mild=true,holds=true,most=1,
 		-- It is out of the hand and nowhere to be seen.
 		due=function(ctx,p,_,self) return self.pocket~=nil and p.selected==0 and not p.hand and not ctx.reading and ctx.state.night~=nil end,
@@ -639,7 +636,16 @@ local lessons={
 	{id="put down",mild=true,patient=true,holds=true,most=1,
 		due=function(ctx,p,_,self) return ctx.state.night~=nil and p.hand~=nil and p.hand~="Band" and os.clock()-self.ladenAt>=LADEN end,
 		done=function(ctx) return (ctx.uses.Drop or 0)>0 end,
-		words=function(ctx) return lesson(ctx,"Drop","set it down","Drop sets it down") end},
+		words=function(ctx) return lesson(ctx,"Drop","sets it down","Drop sets it down") end},
+	{id="torch",mild=true,holds=true,stay=6,
+		-- TorchSign knows when: a fifth left, a twentieth left, a cracked glass, and a switch
+		-- that somebody has left off in the dark. Each is
+		-- said once, and once more only if something else took the line from it.
+		due=function(ctx) return ctx.torchSign~=nil and ctx.torchSign:due()~=nil end,
+		done=function() return false end,
+		again=function(ctx) return ctx.torchSign and ctx.torchSign:due() end,
+		every=function() return math.huge end,
+		words=function(ctx,p) return ctx.torchSign and ctx.torchSign:words(p) end},
 	{id="wind",mild=true,holds=true,least=0,
 		-- Less and less to somebody who has read it and is sitting there anyway.
 		every=function(ctx,log) return if log.said>=8 then 60 elseif ctx.taught.wind or log.said>=4 then 26 else 13 end,
@@ -660,8 +666,13 @@ local lessons={
 		words=function(ctx,p)
 			-- That takes both hands, and one of them is keeping something level.
 			if p.hand and ctx.rules.isGlass(p.hand) then return glassWind(ctx) end
-			return lesson(ctx,"Light","wind the torch","hold Light to wind",true)
+			return lesson(ctx,"Light","to charge the torch","hold Light to charge the torch",true)
 		end},
+	{id="journal",mild=true,patient=true,most=1,stay=7,
+		-- Once, as soon as they have had a look at where they are.
+		due=function(ctx) return ctx.state.night~=nil and ctx.now()>=12 end,
+		done=function(ctx) return ctx.taught.card==true end,
+		words=function(ctx) return lesson(ctx,"Card","journal: what to do","Journal: what to do") end},
 	{id="code",mild=true,patient=true,holds=true,apart=45,most=2,
 		-- Four digits, heard once, at the far end of the building. They wrote them down, and
 		-- only somebody who has never looked at the sheet does not know that.
@@ -670,37 +681,29 @@ local lessons={
 			return night~=nil and night.code~=nil and not night.facts.code and p.room=="L07"
 		end,
 		done=function(ctx) return ctx.taught.card==true end,
-		words=function(ctx) return lesson(ctx,"Card","you wrote the code down","Order: you wrote it down") end},
+		words=function(ctx) return lesson(ctx,"Card","the code is in your journal","Journal: the code is in it") end},
 	{id="lost",mild=true,patient=true,most=2,apart=120,
 		-- The server has given them up for lost, Dispatch has told them outright, and they are
 		-- no further on. If they missed that as well, it is on paper.
 		due=function(_,_,_,self) return self.plainAt~=nil and os.clock()-self.plainAt>=TOLD end,
 		done=function(ctx) return ctx.taught.card==true end,
-		words=function(ctx) return lesson(ctx,"Card","read your work order","Order: your work order") end},
+		words=function(ctx) return lesson(ctx,"Card","read your journal","Journal: what to do") end},
 	{id="crouch",mild=true,patient=true,most=2,apart=60,
 		due=function(ctx,p) local t=noticed(ctx) return t and t.distance<45 and t.mode~="Dormant" and not p.hide and not p.hand end,
 		done=function(_,p) return p.crouch==true end,
-		words=function(ctx) return lesson(ctx,"Crouch","crouch","Low to crouch") end},
-	-- The Climb. One each for the four things that cannot be guessed in time, on the
-	-- first visit to each stage. Nothing else is said in
-	-- there, and none of these is said anywhere else.
-	{id="climb doors",climb="Doors",most=1,stay=5,
-		-- Not on top of the first thing that is shouted at them.
-		due=function(ctx,_,_,self) return self:climbed()>=2.4 end,
-		done=function(ctx) return handleAt(ctx,"ClimbStarter")>=.35 end,
-		words=function(ctx) return if company(ctx) then "hold the doors. somebody crank the motor" else "slam the door, then crank the motor" end},
-	{id="climb roof",climb="Roof",most=1,stay=5,
-		due=function(ctx) local _,row=climbing(ctx.state) return type(row.broken)=="table" and row.broken[1]~=nil end,
-		done=function() return false end,
-		words=function() return "it only climbs when nothing is broken" end},
-	{id="climb halt",climb="Halt",most=1,stay=5,
-		due=function(ctx,_,_,self) return self:climbed()>=.8 end,
-		done=function() return false end,
-		words=function(ctx) return if company(ctx) then "one runs. hold the gate when it starts closing" else "run for it. then run back" end},
-	{id="climb band",climb="Pull",most=1,stay=4,
-		due=function(_,p) return p.hand=="Band" end,
-		done=function(_,p,_,self) return self.teaching~=nil and self.teaching.id=="climb band" and p.hand~="Band" end,
-		words=function(ctx) return lesson(ctx,"Action","throw it out of the gate","Throw it out of the gate") end},
+		words=function(ctx) return lesson(ctx,"Crouch","crouch","tap Low to crouch") end},
+	{id="run",mild=true,patient=true,most=2,apart=60,
+		-- They are on their way and have never run. On glass the word is on the button. What is
+		-- wrong with it they are told as they set off.
+		due=function(ctx,p)
+			local legs,t=ctx.stamina,noticed(ctx)
+			return ctx.mode()~="Touch" and legs~=nil and not legs.free and legs.gait=="Walk" and not p.hand and not p.drag
+				and (not t or t.mode=="Dormant" or t.mode=="Chase")
+		end,
+		done=function(ctx) local legs=ctx.stamina return legs~=nil and legs.gait=="Run" end,
+		words=function(ctx) return U.keyed(ctx,"Sprint","run") end},
+	-- The Climb has none of these. What is to be done there stands on the screen for as long as it
+	-- is true, in every try: see LiftOrders, and BandGuide for the wristband.
 }
 -- Something else has the line before anybody could have read it. It was never said.
 local function unsaid(self,interrupted)
@@ -712,6 +715,8 @@ local function unsaid(self,interrupted)
 	log.n-=1
 	if log.did<(row.times or 1) then self.ctx.taught[row.id]=nil end
 end
+-- These are orders, and the goal in the corner is quiet for as long as one of them is there.
+local ORDERS={breath=true,torch=true,wind=true}
 local function teach(self,p,now)
 	local ctx,clock=self.ctx,os.clock()
 	local taught,shown=ctx.taught,ctx.shown
@@ -732,18 +737,23 @@ local function teach(self,p,now)
 	end
 	local quiet=clock-(self.airedAt or -math.huge)>=1 and clock-(self.taughtAt or -math.huge)>=HUSH
 	local free=not (p.hold or ctx.localHold) and clock-(self.pointedAt or -math.huge)>=GLANCE
+	-- His ear is right there, or it is the minute in the lift with the lamps out. Nothing else
+	-- is said then.
 	local dark=finale(ctx,self)
-	local climb,facts=climbing(ctx.state)
+	local breath=ctx.breathLine and ctx.breathLine:says(dark)
+	if self.mirror then breath=nil end
+	-- Why it does not go, and what the lift wants, are before all of these.
+	local hush=breath~=nil or dark or ctx.reading==true or clock-(ctx.toldAt or -math.huge)<.5
+	-- And whoever holds it as they should can be told what the lift wants meanwhile.
+	if breath and ctx.breathLine.said=="held" and clock-(ctx.wantsAt or -math.huge)<.3 then breath=nil end
+	-- Something new to do comes before a lesson, and so does the crew. The torch does not wait.
+	local newly=clock-(ctx.goalAt or -math.huge)<.5 or self.feed.want~=nil
+	if hush and self.teaching then unsaid(self) self.teaching=nil end
+	local climb=climbing(ctx.state)
 	if self.teaching and self.teaching.climb~=climb then self.teaching=nil end
 	for index,row in lessons do
-		if dark and row.id~="together" then continue end
-		if row.climb~=climb or climb=="Doors" and (facts.tries or 0)>=2 then continue end
+		if row.climb~=climb then continue end
 		local current,log=self.teaching,shown[row.id]
-		-- Take the line immediately, even during a different handling lesson.
-		if dark and current and (current~=row or log.occasion~=row.again(ctx,p,now,self)) then
-			unsaid(self)
-			self.teaching,current=nil,nil
-		end
 		if row.done(ctx,p,now,self) then
 			if not log then log={n=0,did=0,said=0,at=-math.huge} shown[row.id]=log end
 			log.did+=1
@@ -754,14 +764,14 @@ local function teach(self,p,now)
 		end
 		-- Asked even when it cannot be said yet. Some of them are counting.
 		local due=row.due(ctx,p,now,self)
-		if self.mirror then continue end
+		if self.mirror or hush then continue end
 		if row==current then
 			if row.holds and not due then unsaid(self) self.teachUntil=clock end
 			continue
 		end
 		if not due or current and not ((current.mild or current.yields) and index<self.teachRank) then continue end
 		-- Nothing that can wait is written over a pair of working hands, or under a word.
-		if row.mild and not free or row.patient and not quiet then continue end
+		if row.mild and not free or row.patient and not quiet or newly and not ORDERS[row.id] then continue end
 		local occasion=row.again and row.again(ctx,p,now,self)
 		local ready
 		if occasion then ready=not log or log.occasion~=occasion or row.every~=nil and clock-log.at>=row.every(ctx,log)
@@ -778,6 +788,7 @@ local function teach(self,p,now)
 		end
 		self.teaching,self.teachRank,self.teachAt,self.teachUntil=row,index,clock,clock+(row.stay or LESSON)
 	end
+	if breath then self.taughtAt=clock return breath,"breath" end
 	local current=self.teaching
 	if not current then return nil end
 	self.taughtAt=clock
@@ -798,7 +809,7 @@ local function helpless(ctx,s,p,now)
 	end
 	local call=s.pings and s.pings[tostring(p.slot)]
 	if not able or call and (call.recall and call.recall>now or call.acks and next(call.acks)) then return nil end
-	return lesson(ctx,"Radio","call out","Radio to call out"),"callout"
+	return lesson(ctx,"Radio","call out","tap Radio to call out"),"callout"
 end
 -- Once, a few seconds after nobody has come. It is not a comfortable idea.
 local LAIN=6
@@ -944,7 +955,9 @@ local function compose(self,s,p,now,practice,steady)
 			line,id,due=decision(ctx,s,p,now)
 			if line and id=="recall" then peak=1 end
 			-- They are all in one lift, and the shouting is out loud.
-			if not line and steady and p.life~="Grabbed" and not climbing(s) then line,id=summons(self,s,p,now) end
+			if not line and steady and p.life~="Grabbed" and not climbing(s) and not ctx.reading then line,id=summons(self,s,p,now) end
+			-- It counts on by itself. He is here now.
+			if not line and steady and ctx.returnView and self.topic~="breath" and not ctx.reading then line,id=ctx.returnView:line() end
 			for _,cut in {90,45,20} do
 				if s.deadline and not self.times[cut] and s.deadline-now<=cut then
 					self.times[cut]=true
@@ -974,7 +987,12 @@ local function compose(self,s,p,now,practice,steady)
 			lesson,topic=fist(self,s,p)
 			if not lesson then lesson,topic=helpless(ctx,s,p,now) end
 		elseif steady and p.life=="Up" then lesson,topic=teach(self,p,now) end
-		self.lesson:say(lesson,topic)
+		-- Everything else in this place is advice. This one is what keeps them alive.
+		-- While he is after them it is larger still, to be read by somebody who is running.
+		local small=ctx.gui.AbsoluteSize.Y<480 or ctx.gui.AbsoluteSize.X<520
+		self.lesson.size=if topic~="breath" then 17 elseif ctx.breathLine.chased then (if small then 21 else 27) elseif small then 18 else 21
+		self.lesson:say(lesson,topic,if topic=="breath" then 1 else nil)
+		self.topic=topic
 		self.held:say(if steady then lifted(self,p) else nil,nil,.72)
 	end
 	self.words,self.wordKey,self.tired,self.keyed=words,key,tired,keyed
@@ -1027,6 +1045,8 @@ function HUD:step(dt)
 		return
 	end
 	self.field.Visible=true
+	if ctx.stamina and not self.stamina then self.stamina=require(script.Parent.StaminaLine).new(ctx,self.field) end
+	if self.stamina then self.stamina:step(dt) end
 	local w,h=ctx.gui.AbsoluteSize.X,ctx.gui.AbsoluteSize.Y
 	local practice=s.phase=="Lobby" and p.practice and not ctx.modal
 	local live=s.phase=="Active" and not ctx.modal
@@ -1048,7 +1068,8 @@ function HUD:step(dt)
 	if stirred(self,f and (f.part or f.kind) or false,f and f.label or false,p.life,p.hide or false,p.hand or false,p.selected,p.drag or false,
 		p.hold or false,ctx.localHold or false,input and input.held or false,input and input.charge or false,ctx.preview or false,
 		touch,w,h,ctx.settings.scale,ctx.settings.lefty or false,ctx.modal or false,ctx.stale or false,s.paused or false,
-		p.belt[1] or "",p.belt[2] or "",s.grid and s.grid.vote or false,self.soundUntil or 0,s.serial or 0,f and f.idle or false,f and f.says or false) then self.lastChecks=0 end
+		p.belt[1] or "",p.belt[2] or "",s.grid and s.grid.vote or false,self.soundUntil or 0,s.serial or 0,f and f.idle or false,f and f.says or false,
+		p.hunted or false,p.crouch or false) then self.lastChecks=0 end
 	if self.lastChecks<=0 then
 		self.lastChecks=.07
 		self.claim=if practice and s.counter then require(script.Parent.IssuePages).summary(ctx).warning else nil
@@ -1084,7 +1105,10 @@ function HUD:step(dt)
 	-- A key fading over a new refusal or a different action still looks usable.
 	if self.actionKey and (refused or self.actionKey~=key or not self.keyed) then self.press:clear() end
 	self.actionKey=if self.keyed and not refused then key else nil
-	self.press:say(if refused then nil else words,key,if tired then .4 else nil)
+	-- Nothing under the sight is as loud as the one line that keeps them alive, but for a door.
+	local breathing=self.topic=="breath" and not (f and f.kind=="Hide")
+	self.press:say(if refused then nil else words,key,if tired or breathing then .4 else nil)
+	if steady and ORDERS[self.topic or ""] and self.lesson.want then ctx.ordered=clock end
 
 	-- Someone kneeling over us turns the same ring we would.
 	local hold=p.hold or ctx.localHold
@@ -1121,7 +1145,8 @@ function HUD:step(dt)
 		local vote=self.touch.tabs and self.touch.tabs.Accept
 		local reserve=if tall then 0 elseif vote and vote.Visible then 184 else 90
 		local center=(w+(if ctx.settings.lefty then reserve else -reserve))*.5
-		local top=if tall then (if h<560 then 99 else 109) else 50
+		-- Never under the bar of the platform.
+		local top=if tall then (if h<560 then 99 else 109) else U.top(ctx,50)
 		if self.touch.small then
 			self.press:at(116,h-94,lane)
 			self.feed:at(w-75,h-94,if hold or self.feed.key=="recall" then math.floor(mid)-32 else w-130)
@@ -1159,7 +1184,8 @@ function HUD:step(dt)
 		self.lesson:at(mid,low,lane)
 		self.held:at(mid,low-rowH-8,lane)
 	end
-	local arrange=touch and (live or practice) and self.touch.readouts
+	-- With a note in front of them the buttons are away, and nobody makes room.
+	local arrange=touch and (live or practice) and not ctx.reading and self.touch.readouts
 	for _,line in self.lines do
 		if touch and scale>1 and self.touch.small and (line==self.feed or line==self.press) then
 			line:step(dt,{scale=1,contrast=ctx.settings.contrast})

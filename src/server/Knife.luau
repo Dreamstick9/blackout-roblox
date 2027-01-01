@@ -241,6 +241,7 @@ function Knife:arm(slot)
 	rest(self,at)
 	self.row=ctx.haul:add(ID,{solver="Slide",part=grip(self,ID,C(AT)),catch=false,hands=1,at=at,seconds=QUIET,hurried=HURRIED,
 		label="Pull it down",room=ROOM,
+		why=function() return if self.dark then nil else "it only moves in the dark: wait",nil,true end,
 		can=function(p) return self.phase=="Armed" and p.life=="Up" end,
 		onDone=function(_,p) self:throw(p) end})
 	self.slow,self.fast=self.row.state.slow,self.row.state.fast
@@ -734,6 +735,7 @@ function Knife:tick(dt)
 	if standing>=2 and not ctx.handles[HOLD] then
 		local part_=grip(self,HOLD,RIM)
 		ctx.haul:add(HOLD,{solver="Slide",part=part_,catch=false,hands=1,at=0,seconds=600,hurried=600,ends=false,label="Hold the wheel",room=ROOM,
+			why=function() return "this keeps it dark: somebody else pulls the switch",ID end,
 			can=function(p) return self.phase=="Armed" and p.life=="Up" end,
 			onMove=function(row) row.loud,row.sound=0,nil end})
 	elseif standing<2 and ctx.handles[HOLD] and not hand(self,HOLD) then ungrip(self,HOLD) end

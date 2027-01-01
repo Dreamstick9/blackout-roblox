@@ -66,8 +66,9 @@ local HANDED=2.5
 -- Whoever walks in on a night that is under way: the rooms around him are being sent to him. He
 -- is nobody's prey before he has read his page, so it can stay dark for that long.
 local ARRIVES=9
--- The torch catches twice before it holds. Two dips, half a second apart.
-local CATCH={{0,1},{.06,.52},{.13,.96},{.5,.9},{.57,.34},{.66,.7},{1.25,0}}
+-- The torch comes up as a filament does, and holds. It used to catch twice first, and the
+-- first thing anybody learned about it was that it was broken.
+local CATCH={{0,1},{.12,.72},{.5,.36},{1.25,0}}
 
 local function loudness(self) return self.ctx.settings.effects or 1 end
 local function sound(self,key,volume,rate,loop)

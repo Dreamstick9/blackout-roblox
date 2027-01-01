@@ -406,7 +406,8 @@ function Focus:scan(root: BasePart, camera: Camera)
 			end
 		end
 		local same = old and (old.part == part or old.via == part)
-		local quick = rushed and not other and string.sub(part.Name, 1, 5) == "Climb"
+		-- The wristband on the floor in there is as urgent as anything that is fixed to the wall.
+		local quick = rushed and not other and (string.sub(part.Name, 1, 5) == "Climb" or part.Name == "Band")
 		local grip = not other and part:GetAttribute("Kind") == "Haul"
 		local cone = if quick then BROAD elseif grip then WIDE else CONE
 		if dot < cone and not (same and dot >= (if quick then LOOSE elseif grip then KEPT else JITTER)

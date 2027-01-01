@@ -30,24 +30,24 @@ local Rules = {
 	-- it wants, and Contracts.Hands says how long it takes. Press rows are one tap of Use.
 	Grips = table.freeze({
 		-- The two leaves of the gate. at 0 is wide open and 1 is shut.
-		ClimbLeafL = table.freeze({at = V(-3.1, 3.9, .75), out = V(0, 0, 1), label = "Force the door", solver = "Slide", axis = V(1, 0, 0), travel = 3}),
-		ClimbLeafR = table.freeze({at = V(3.1, 3.9, .75), out = V(0, 0, 1), label = "Force the door", solver = "Slide", axis = V(-1, 0, 0), travel = 3}),
+		ClimbLeafL = table.freeze({at = V(-3.1, 3.9, .75), out = V(0, 0, 1), label = "Shut the door", solver = "Slide", axis = V(1, 0, 0), travel = 3}),
+		ClimbLeafR = table.freeze({at = V(3.1, 3.9, .75), out = V(0, 0, 1), label = "Shut the door", solver = "Slide", axis = V(-1, 0, 0), travel = 3}),
 		-- The hand starter for the motor, in the middle of the back wall.
-		ClimbStarter = table.freeze({at = V(0, 3.9, 16.9), out = V(0, 0, -1), label = "Crank the motor", solver = "Spin"}),
+		ClimbStarter = table.freeze({at = V(0, 3.9, 16.9), out = V(0, 0, -1), label = "Turn the crank", solver = "Spin"}),
 		-- Two brakes, a breaker, and the chain that shuts the hatch.
 		ClimbBrakeL = table.freeze({at = V(-9, 4.5, 6.5), out = V(1, 0, 0), label = "Pull the brake", solver = "Slide", axis = V(0, -1, 0), travel = 1.8}),
 		ClimbBrakeR = table.freeze({at = V(9, 4.5, 6.5), out = V(-1, 0, 0), label = "Pull the brake", solver = "Slide", axis = V(0, -1, 0), travel = 1.8}),
-		ClimbBreaker = table.freeze({at = V(6, 4.4, 17), out = V(0, 0, -1), label = "Throw the breaker", solver = "Slide", axis = V(0, 1, 0), travel = 1.1}),
-		ClimbHatch = table.freeze({at = V(4.2, 5, 9), out = V(0, 0, -1), label = "Haul it shut", solver = "Slide", axis = V(0, -1, 0), travel = 4.2}),
+		ClimbBreaker = table.freeze({at = V(6, 4.4, 17), out = V(0, 0, -1), label = "Push the breaker up", solver = "Slide", axis = V(0, 1, 0), travel = 1.1}),
+		ClimbHatch = table.freeze({at = V(4.2, 5, 9), out = V(0, 0, -1), label = "Shut the hatch", solver = "Slide", axis = V(0, -1, 0), travel = 4.2}),
 		-- Bare metal to beat on. It goes to where the noise is.
 		ClimbBangL = table.freeze({at = V(-9.3, 3.9, 12.5), out = V(1, 0, 0), label = "Bang on the wall", press = true}),
 		ClimbBangR = table.freeze({at = V(9.3, 3.9, 12.5), out = V(-1, 0, 0), label = "Bang on the wall", press = true}),
 		-- The stuck floor. This is what is holding the lift.
-		ClimbRelease = table.freeze({at = V(0, 4.2, -92.6), out = V(0, 0, 1), label = "Pull the release", solver = "Slide", axis = V(0, -1, 0), travel = 1.8}),
+		ClimbRelease = table.freeze({at = V(0, 4.2, -92.6), out = V(0, 0, 1), label = "Pull the red lever", solver = "Slide", axis = V(0, -1, 0), travel = 1.8}),
 		-- The box beside the gate that reads the foreman's band, and two hand cranks.
-		ClimbReader = table.freeze({at = V(8.4, 3.8, 1.4), out = V(0, 0, 1), label = "Rip the band out", press = true}),
-		ClimbHoistL = table.freeze({at = V(-9, 3.9, 9.6), out = V(1, 0, 0), label = "Crank it up", solver = "Spin"}),
-		ClimbHoistR = table.freeze({at = V(9, 3.9, 9.6), out = V(-1, 0, 0), label = "Crank it up", solver = "Spin"}),
+		ClimbReader = table.freeze({at = V(8.4, 3.8, 1.4), out = V(0, 0, 1), label = "Take the wristband", press = true}),
+		ClimbHoistL = table.freeze({at = V(-9, 3.9, 9.6), out = V(1, 0, 0), label = "Turn the crank", solver = "Spin"}),
+		ClimbHoistR = table.freeze({at = V(9, 3.9, 9.6), out = V(-1, 0, 0), label = "Turn the crank", solver = "Spin"}),
 	}),
 
 	-- The hatch in the roof, and how far round its middle an arm reaches down.
@@ -107,10 +107,14 @@ local Rules = {
 	-- The doors. How much of the whole way each leaf is pushed open in a second with
 	-- nobody on it, and what is left of that against a hand that is shutting it. A leaf
 	-- that is home stays home for a while. Alone, only one leaf gives.
-	Push = table.freeze({.14, .25, .55, .62}), Brace = .3, Home = .97, Latch = 2.4, Leaves = table.freeze({1, 2, 2, 2}),
+	-- Shut, it stays shut for Latch, which is a good while: long enough to get to the crank and
+	-- have half of it done. And from there it takes two seconds and more before an arm fits.
+	-- For the first Ready seconds it only has its hands on them, so that people who have never
+	-- seen this can look at it and read what is wanted of them.
+	Push = table.freeze({.10, .12, .15, .17}), Brace = .3, Home = .97, Latch = 8, Ready = 3, Leaves = table.freeze({1, 2, 2, 2}),
 	-- An arm comes at whoever is this near the gap once it is this wide, and it can be
 	-- seen coming for Wind seconds. Open past Through, and it is coming in.
-	ArmGap = .35, ArmNear = 4.6, ArmWind = .7, ArmRest = 1.2, Through = .95, ThroughFor = .85,
+	ArmGap = .35, ArmNear = 4.6, ArmWind = 1, ArmRest = 1.6, Through = .95, ThroughFor = 1.5,
 	-- A leaf that goes home with an arm of its through the gate goes home on the arm, if there
 	-- is no more than Pinch of a way left for it. It has that back, and both of its hands off
 	-- the leaves, and nothing pushes for Flinch seconds.
@@ -121,7 +125,8 @@ local Rules = {
 	-- One lap of any crank in here, before the gain for how many there are. They all go
 	-- round at one pace, and two people on one crank are worth Mate.
 	Lap = .05, Mate = 1.5,
-	StarterGain = table.freeze({.94, .39, .33, .245}),
+	-- Seconds on the crank for one of them by himself: 11, 14, 15 and 15.
+	StarterGain = table.freeze({.94, .74, .72, .70}),
 
 	-- The roof. Seconds of motor it takes, and the motor stands still while anything
 	-- is broken. It is heard going over to a thing for Warn seconds before it breaks.
@@ -138,7 +143,10 @@ local Rules = {
 	Hurry = .55, PairFrom = 2/3, Tight = .84,
 	-- How long there is to mend each thing once it is broken, and how much of that they are
 	-- given. A crew has more hands, and somebody is always nearer to it.
-	Window = table.freeze({ClimbBrakeL = 3.5, ClimbBrakeR = 3.5, ClimbBreaker = 3.8, ClimbHatch = 3.9}), Share = table.freeze({1.06, .92, .81, .8}),
+	-- Learn is what there is more of it of every kind that nobody has mended yet. Who has never seen
+	-- a hatch has to find out first what one is.
+	Learn = 8,
+	Window = table.freeze({ClimbBrakeL = 5, ClimbBrakeR = 5, ClimbBreaker = 5.3, ClimbHatch = 5.4}), Share = table.freeze({1.06, .92, .81, .8}),
 	-- Three cables. One goes for a brake or a breaker missed, and Slip of the height
 	-- with it. With none left they fall. A hatch missed costs whoever is nearest it.
 	Cables = 3, Slip = .04,
@@ -156,6 +164,12 @@ local Rules = {
 	Aboard = 3,
 	-- A sprint is 21. It is behind them by however far Burst is from the release.
 	Chase = 26, ChaseFrom = .9,
+	-- On the way back from the lever, for as long as nobody has made it: how fast he is behind them,
+	-- which leaves a stop at every corner for somebody who does not know the way, and how many times
+	-- as long the gate takes. Heels is how fast he is there once somebody has.
+	Behind = 15, Slower = 1.7, Heels = 21,
+	-- Seconds that nobody is had through the gate once all of them are back in, and the first time.
+	Spare = 1.2, Spares = 6,
 
 	-- The last of it. Hands over the sill, then a head, then all of it. After that it
 	-- takes one of them every Feed seconds for as long as the band is ticking in here.
@@ -163,14 +177,22 @@ local Rules = {
 	-- Whoever has the band in their hand is the one it wants, this long after they
 	-- took it. Out past the sill, it goes after it.
 	Lunge = 2.1, OutZ = -.6, Dive = 1.3,
+	-- The first time a crew ever gets this far nobody is lost for not knowing what it is for.
+	-- Seconds of the stage before it takes anybody, the least there is with the band in a hand,
+	-- and how long after the throw the needle cannot sink under where it began. From the
+	-- second time on it is as quick as the numbers above.
+	First = table.freeze({Climbing = 24, Lunge = 14, Hold = 20}),
+	-- The band on the floor of the car: nobody is taken for this long, so somebody can get it.
+	Dropped = 4,
 	-- Thrown at the front of the car, it is out of the car. This is as far home as either leaf
 	-- can still be when it goes by.
 	Parted = .6,
 	-- And then nothing is holding the lift up but arms. Where the pull starts, what it
 	-- loses in a second, and how much a lap is worth, by how many are left when it goes
 	-- out. Under zero they fall. Nobody turns it better than anybody else, so what loses it
-	-- is coming late, and in a crew one crank by itself is not enough.
-	PullFrom = .15, Drain = table.freeze({.043, .09, .15, .175}), HoistGain = table.freeze({1, .82, .88, .82}),
+	-- is coming late. In a crew one crank by itself only holds it, and one on each of them is enough.
+	-- Least is how much of a lap is kept whatever it loses: one crank by itself holds it.
+	PullFrom = .15, Least = .12, Drain = table.freeze({.043, .075, .1, .11}), HoistGain = table.freeze({1, .82, .88, .82}),
 
 	-- How fast the shaft goes by. Down is negative. Only for looking at.
 	Speed = table.freeze({Rise = 15, Roof = 17, Slip = -9, Snap = -30, Pull = 8, Drop = -14, Hoist = 26, Fall = -90}),
@@ -198,6 +220,23 @@ function Rules.within(at: Vector3): boolean
 	local p = Rules.Base:PointToObjectSpace(at)
 	return math.abs(p.X) <= 60 and p.Y >= -90 and p.Y <= 70 and p.Z >= -140 and p.Z <= 40
 end
+-- Whether the band goes out of the gate, for somebody who is there and looks that way. Anywhere
+-- in the front half of the car does, and so does the box it came out of. The server decides by
+-- this and the sign on the screen is green by it, with a little less room. Looking straight up
+-- or down, it is the way the body is turned.
+function Rules.outward(at: Vector3, look: Vector3, body: Vector3?, spare: number?): boolean
+	local way = Rules.Base:VectorToObjectSpace(look) * V(1, 0, 1)
+	if way.Magnitude < .25 and body then way = Rules.Base:VectorToObjectSpace(body) * V(1, 0, 1) end
+	if way.Magnitude > .01 and way.Unit.Z < .1 - (spare or 0) then return true end
+	local box = Rules.Base * (Rules.Grips :: any).ClimbReader.at
+	local to = box - at - V(0, 1.48, 0)
+	return (box - at).Magnitude <= 7 and to.Magnitude > .01 and look:Dot(to.Unit) > .76 + (spare or 0)
+end
+-- And which way it goes from there: always between the posts, whichever corner they are in.
+function Rules.toss(at: Vector3): Vector3
+	local p = Rules.Base:PointToObjectSpace(at)
+	return Rules.Base:VectorToWorldSpace(V(-p.X, 0, math.min(-2, p.Z - 3) - p.Z).Unit)
+end
 function Rules.by(row: any, standing: number): number
 	return row[math.clamp(standing, 1, 4)]
 end
@@ -207,9 +246,9 @@ function Rules.ease(tries: number): number
 end
 -- Seconds to mend a thing in, for that many people on that try. done is how much of the
 -- roof is behind them.
-function Rules.window(name: string, standing: number, tries: number, done: number?): number
+function Rules.window(name: string, standing: number, tries: number, done: number?, fresh: boolean?): number
 	local late = if (done or 0) >= Rules.PairFrom then Rules.Tight else 1
-	return (Rules.Window :: any)[name] * Rules.by(Rules.Share, standing) * Rules.ease(tries) * late
+	return (Rules.Window :: any)[name] * Rules.by(Rules.Share, standing) * Rules.ease(tries) * late + (if fresh then Rules.Learn else 0)
 end
 -- The gap between the leaves, in studs, for how shut each of them is.
 function Rules.gap(left: number, right: number): (number, number)

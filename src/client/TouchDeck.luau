@@ -20,7 +20,7 @@ local SHORT,FLICKER=.5,.3
 local ROLL,JAB,SLIDE=8,.2,24
 local FUSE={Triangle=true,Square=true}
 local rows={
-	{"Card","Order",70},{"Light","Light",52},{"Radio","Radio",62},
+	{"Card","Journal",70},{"Light","Light",52},{"Radio","Radio",62},
 	{"Sprint","Run"},{"Crouch","Low"},{"Breath","Breath",70},{"Action","Shove",78},{"Use","Use",78},
 	{"Drop","Drop",60},{"Cancel","Stop",60},{"Drag","Drag",60},{"Vault","Vault",60},
 	{"Slot1","1",90},{"Slot2","2",90},{"Accept","Allow",85},
@@ -214,6 +214,8 @@ local function layout(self)
 			self.prints[id].Position=b.Position+UDim2.fromOffset((b.Size.X.Offset-PRINT)//2,(b.Size.Y.Offset-PRINT)//2)
 		end
 		local pixels=math.min(if inset or small then 15 elseif compact and w<400 or tightRow then 17 else 19,math.round(15*ctx.settings.scale))
+		-- The longest word there is, in the narrowest cell there is.
+		if id=="Card" and small then pixels=math.min(pixels,12) end
 		if b.TextSize~=pixels and not (id=="Use" and self.brawl) then b.TextSize=pixels end
 		local tone=if ctx.settings.contrast then 0 elseif lit==false then .5 else .16
 		if self.tones[id]~=tone then
@@ -246,7 +248,7 @@ local function layout(self)
 		return
 	elseif self.bay then
 		self.bay=nil
-		self.tabs.Card.Text="Order"
+		self.tabs.Card.Text="Journal"
 		self.tabs.Drop.Text="Drop"
 	end
 	-- Roblox owns the movement disk in the lower-left. Exchange the two
@@ -272,7 +274,7 @@ local function layout(self)
 		top=math.min(margin,runY-56)
 		extraY=top
 	end
-	-- Leave 368 pixels for Order, Breath, three 60px targets and five gaps.
+	-- Leave 368 pixels for Journal, Breath, three 60px targets and five gaps.
 	local voteWidth=if small then cell elseif across then math.min(85,w-2*edge-368) else 85
 	self.tabs.Accept.Size=UDim2.fromOffset(voteWidth,48)
 	local bottom=if short then h-54 else h-60
@@ -336,7 +338,10 @@ local function layout(self)
 		-- With a hand on something it is that which hurries, and not the feet.
 		local can,rush=hurries(ctx)
 		tab("Sprint",edge,runY,up and can==true,if rush and ctx.settings.latch then "Quiet" else "Hurry",nil,rush==true)
-	else tab("Sprint",edge,runY,up and not hidden and not p.winded and not p.drag and (not p.hand or band or (p.boostUntil or 0)>ctx.now()),if p.sprint then "Walk" else "Run",nil,p.sprint==true) end
+	else tab("Sprint",edge,runY,up and not hidden and not p.drag and (not p.hand or band or (p.boostUntil or 0)>ctx.now()),if p.sprint then "Walk" else "Run",nil,
+		-- Out of breath it stays where it is, only fainter. A thumb that stays on it is running
+		-- again as soon as there is something to run with.
+		p.sprint==true and not p.winded) end
 	tab("Crouch",edge+(if small then 56 else 60),runY,up and (not p.hand or p.crouch==true or ctx.rules.isGlass(p.hand)) and not p.drag,if p.crouch then "Rise" else "Low",nil,p.crouch==true)
 	local throwable=p.hand and ctx.state.cargo[p.hand] and ctx.state.cargo[p.hand].prop
 		or band
@@ -464,6 +469,11 @@ function Touch:readouts(lines)
 	local placed=self.placed
 	if not placed then placed={} self.placed=placed end
 	local radius=if self.ctx.me.hold or self.ctx.localHold then 16 else 9
+	-- Dispatch is written there as well, under the crew and over the sounds.
+	local radio=self.ctx.voice and self.ctx.voice.line
+	local said=radio and radio.t and radio.t.Visible and radio.py
+	local under=if said then said+radio.t.Size.Y.Offset else 0
+	local alert=self.ctx.hud and self.ctx.hud.alert
 	local dirty=self.lastSize~=size or self.radius~=radius or self.arranged~=self.revision
 	for i,line in lines do
 		local old=placed[i]
@@ -473,6 +483,7 @@ function Touch:readouts(lines)
 		end
 		if old.visible~=line.t.Visible or line.t.Visible and (old.size~=line.t.Size or old.x~=line.x or old.y~=line.y) then dirty=true end
 		old.visible,old.size,old.x,old.y=line.t.Visible,line.t.Size,line.x,line.y
+		if line==alert and under~=old.under then old.under=under dirty=true end
 		if line.reflow and (old.text~=line.text or old.pixels~=line.pixels) then
 			old.text,old.pixels=line.text,line.pixels
 			dirty=true
@@ -489,6 +500,7 @@ function Touch:readouts(lines)
 	end
 	for i,line in lines do
 		if not line.t.Visible then continue end
+		if said and line==alert then add(bounds,radio.px-radio.t.Size.X.Offset//2,said,radio.t.Size.X.Offset,under-said) end
 		local wide,high=line.t.Size.X.Offset,line.t.Size.Y.Offset
 		local x,y
 		if line.reflow then

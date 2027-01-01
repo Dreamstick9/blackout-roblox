@@ -21,6 +21,16 @@
 --     onMove   function(row, p, dt) while it moves. p is nil when nobody has it
 --     onEvent  function(row, name, p) for every event HaulPath names
 --     onDone   function(row, p) once, with the hands already off it
+--     why      function(row) words, about, stands: what is in the way, in a few words, and the
+--              name of the handle that it is about. nil for as long as what they do comes to
+--              something. Asked ten times a second while there is a hand on it, and the screen
+--              shows it there. With stands it is as true with the hand off it: then it is still
+--              asked, and is there until it is not true any more
+--     gauge    function(row) how much of the job is done, 0 to 1, where that is not at
+--     steps step   the job has that many parts and this is one of them. step is a number, or
+--              left out for a wheel, which knows its thirds
+--   haul:tell(id, words, about)   the same, said by somebody else. Without a why of its own it
+--              is there until somebody says something else, or nothing
 --   haul:remove(id)   haul:set(id, at, level)   haul:find(id, at)   haul:take(p, id, hurry)
 --   haul:feed(p, id, hurry)   haul:drop(p, cut, place)   haul:tick(dt)   haul:reset()
 -- hurry is "1" or "0", and place is what Path.write says.
@@ -38,6 +48,8 @@ local SETTLE,LAST=.8,.4
 -- And how much further off than a reach somebody may be who has already got hold of it.
 local LENGTH=1.5
 local flat=Vector3.new(1,0,1)
+-- How often it is asked why nothing comes of it, and whether that is still so.
+local ASKS=.1
 
 function Haul.new(c)
 	return setmetatable({ctx=c,rows={},order={}},Haul)
@@ -92,6 +104,32 @@ local function publish(self,row,force)
 	end
 end
 
+-- Why nothing comes of it, what that is about, and how much of it is done. All of it on the
+-- handle, for whoever looks at it: see WorkGauge.
+local function note(row,words,about)
+	local h,shown=row.part,row.shown
+	if words~=shown.why then shown.why=words h:SetAttribute("Why",words) end
+	if about~=shown.about then shown.about=about h:SetAttribute("About",about) end
+end
+local function report(self,row)
+	local now=self.ctx.now
+	local held=row.hands[1]~=nil
+	if row.why and (held or row.shown.why) and now+1e-6>=(row.nextWhy or 0) then
+		row.nextWhy=now+ASKS
+		local words,about,stands=row.why(row)
+		if words and (held or stands) then note(row,words,about) else note(row) end
+	end
+	if row.gauge then
+		local done=row.gauge(row)
+		done=if done then math.round(math.clamp(done,0,1)*200)/200 else nil
+		if done~=row.shown.done then row.shown.done=done row.part:SetAttribute("Done",done) end
+	end
+end
+function Haul:tell(id,words,about)
+	local row=self.rows[id]
+	if row then note(row,words,about) end
+end
+
 function Haul:add(id,spec)
 	local c=self.ctx
 	self:remove(id)
@@ -109,7 +147,7 @@ function Haul:add(id,spec)
 	local state=Path.new(plan)
 	local row={id=id,part=part,state=state,hands={},shown={},spare=c.rules.Hands.Late,
 		most=spec.hands or (if spec.solver=="Trace" then 1 else 2),
-		can=spec.can,onMove=spec.onMove,onEvent=spec.onEvent,onDone=spec.onDone,
+		can=spec.can,why=spec.why,gauge=spec.gauge,onMove=spec.onMove,onEvent=spec.onEvent,onDone=spec.onDone,
 		clock=c.now,loud=0,nextNoise=0,nextShow=0,done=false,
 		kind=part:GetAttribute("Kind"),hold=part:GetAttribute("Hold"),proof=part:GetAttribute("Proof"),known=c.handles[id]==part}
 	c.handles[id]=part
@@ -125,6 +163,11 @@ function Haul:add(id,spec)
 	plan.slow,plan.fast,plan.lap=state.slow,state.fast,state.lap
 	for _,name in Path.Marks do part:SetAttribute(name,plan[string.lower(name)]) end
 	part:SetAttribute("Alone",if row.most==1 then true else nil)
+	part:SetAttribute("Steps",spec.steps)
+	part:SetAttribute("Step",spec.step)
+	part:SetAttribute("Why",nil)
+	part:SetAttribute("About",nil)
+	if spec.gauge then part:SetAttribute("Done",nil) end
 	if spec.label then part:SetAttribute("Label",spec.label) end
 	if spec.room then part:SetAttribute("Room",spec.room) end
 	part:SetAttribute("Occupied",false)
@@ -152,6 +195,8 @@ function Haul:remove(id)
 	self.rows[id]=nil
 	table.remove(self.order,table.find(self.order,row))
 	if row.paused then row.part:SetAttribute("PausedAt",nil) end
+	for _,name in {"Steps","Step","Why","About"} do row.part:SetAttribute(name,nil) end
+	if row.gauge then row.part:SetAttribute("Done",nil) end
 	row.part:SetAttribute("Kind",row.kind)
 	row.part:SetAttribute("Hold",row.hold)
 	row.part:SetAttribute("Proof",row.proof)
@@ -355,6 +400,7 @@ function Haul:tick(_dt)
 			if name and name~="hum" then sound(self,row,name,if row.hands[1] then row.hands[1].p.slot else 0) end
 			row.loud,row.sound=0,nil
 		elseif row.loud<AUDIBLE then row.loud,row.sound=0,nil end
+		report(self,row)
 		if row.stale then publish(self,row) end
 	end
 end

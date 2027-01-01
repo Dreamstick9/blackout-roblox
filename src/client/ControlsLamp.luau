@@ -1,6 +1,7 @@
 -- The only light that goes where you go. It is held in a hand and not bolted to
--- the view: it arrives late, rides the stride, browns out as the cell runs down
--- and starts to fail when something is standing near.
+-- the view: it arrives a little late and rides the stride. It is also the one thing
+-- in here that can be trusted. It does not flicker, it does not shake, and it is never
+-- out without somebody having been told why. TorchSign says how much is left in it.
 -- The body gives a friend's beam its bearing, the head carries its pitch.
 local Players=game:GetService("Players")
 local V,C,R,RGB=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
@@ -12,28 +13,43 @@ local BASE=C(.38,-.29,-.4)*R(-.09,0,0)
 -- viewpoint's height and keep the lamp pointed at the floor until rescued.
 local FALLEN=C(.38,-2.54,-.4)*R(-.56,0,0)
 local SHOULDER=V(.24,-.28,-.08)
-local THROW,SHARED,SPILL=1.5,1.15,.07
-local LIMIT=rad(7)
--- The wrist. Underdamped, so it goes a little past and comes back.
-local PULL,LOOSE=13,.55
-local NEAR=26
+-- Half as wide again as it is easy to hold, so that one can walk by it, and no hard edge:
+-- TorchView lays a brighter core inside and the spill goes on outside of it. A cracked one
+-- is smaller and weaker, and just as steady.
+local WIDE,REACH=62,75
+local THROW,SHARED,SPILL=2.4,1.7,.34
+local MATE_WIDE,MATE_REACH=52,46
+local WORSE,WORSE_REACH=.8,58
+-- With nothing left in it there is still this much. It is not much, and it is always there.
+local EMBER=.22
+-- White paper a hand away would be a white hole. It is turned down for what is this close,
+-- slowly enough that nobody sees it done.
+local CLOSE,OPEN,SHY=2.2,7.5,.56
+local LIMIT=rad(4.5)
+-- The wrist. It goes a hair past and comes back.
+local PULL,LOOSE=16,.72
+-- As he comes this near it goes down once, slowly, and comes back. Not again for this long,
+-- and not before he has been gone.
+local NEAR,GONE=26,34
+local PASS,AGAIN,DEEP=1.9,30,.5
+-- Two staged ones are never closer together than this.
+local APART=8
 local TURNS=2.1
 
 local Lamp={}
 Lamp.__index=Lamp
-Lamp.Limit,Lamp.Near=LIMIT,NEAR
+Lamp.Limit,Lamp.Near,Lamp.Ember,Lamp.Again=LIMIT,NEAR,EMBER,AGAIN
 
 local function smooth(t) t=clamp(t,0,1) return t*t*(3-2*t) end
-local function between(a,b) return a+(b-a)*math.random() end
 
--- Light for charge. A flat top, a shoulder at half and a long brown tail.
+-- Light for charge. All of it until there is a fifth left, hardly less until there is a
+-- twentieth, and then down to the ember without a step anywhere.
 function Lamp.power(cell:number):number
-	if cell<=0 then return 0 end
-	if cell>=.5 then return .94+.12*(cell-.5) end
-	if cell>=.3 then return .72+.22*smooth((cell-.3)/.2) end
-	return .2+.52*(cell/.3)^.8
+	if cell>=.2 then return 1 end
+	if cell>=.05 then return .78+.22*smooth((cell-.05)/.15) end
+	return EMBER+(.78-EMBER)*smooth(cell/.05)
 end
-local tones={{0,RGB(242,132,52)},{.3,RGB(255,203,136)},{.5,RGB(255,232,194)},{1,RGB(255,244,224)}}
+local tones={{0,RGB(242,152,76)},{.06,RGB(255,214,156)},{.25,RGB(255,238,208)},{1,RGB(255,244,224)}}
 function Lamp.tone(cell:number):Color3
 	for i=2,#tones do
 		local a,b=tones[i-1],tones[i]
@@ -41,44 +57,15 @@ function Lamp.tone(cell:number):Color3
 	end
 	return tones[#tones][2]
 end
--- How badly it is failing, 0 to 1. A low cell, or company.
-function Lamp.trouble(cell:number,threat):number
-	local tired=if cell<.3 then .72*(1-cell/.3) else 0
-	local near=0
-	if threat and threat.distance<NEAR and threat.mode~="Dormant" and threat.mode~="Recess" then
-		near=(1-threat.distance/NEAR)^.75*(if threat.blocked then .8 else 1)
-	end
-	return min(1,max(tired,near)+.3*min(tired,near))
-end
--- One irregular dropout at a time, never more than two and a half in a second
--- and never on a count anybody could tap. Reduced motion only dims.
-function Lamp.falter(f,clock:number,worst:number,calm:boolean?):number
-	if calm then
-		f.at,f.nextAt=nil,nil
-		return 1-.4*worst
-	end
-	local gap=2.9-2.3*worst
-	local level=1
-	if worst>.01 then
-		f.nextAt=if f.nextAt then min(f.nextAt,clock+gap*2.4) else clock+gap*between(.15,.9)
-		if not f.at and clock>=f.nextAt then
-			f.at=clock
-			f.depth=min(.97,(.36+.62*worst)*between(.72,1.12))
-			f.fall,f.rise=between(.04,.09),between(.16,.36)
-			f.hold=between(.02,.07)+(if math.random()<worst*.45 then between(.12,.34) else 0)
-		end
-		level=1-worst*clamp(.12+.3*noise(clock*1.7,f.seed),0,.3)
-	else f.nextAt=nil end
-	if f.at then
-		local t=clock-f.at
-		local out=if t<f.fall then t/f.fall elseif t<f.fall+f.hold then 1 else 1-(t-f.fall-f.hold)/f.rise
-		if out<=0 and t>0 then
-			f.at=nil
-			-- Close together, then a wait. The wait is what gets listened to.
-			f.nextAt=clock+max(.2,gap*(.35+2*math.random()^2))
-		else level*=1-f.depth*max(0,out) end
-	end
-	return level
+-- He is there. Somebody with a hand on the switch of the world takes it half way down and
+-- gives it back: one wave, a good deal slower than any fault. row remembers the last one.
+function Lamp.shade(row,clock:number,distance:number?,calm:boolean?):number
+	local near=distance~=nil and distance<(if row.near then GONE else NEAR)
+	if near and not row.near and not calm and clock-(row.passed or -math.huge)>=AGAIN then row.passed=clock end
+	row.near=near
+	local t=clock-(row.passed or -math.huge)
+	if calm or t>=PASS then return 1 end
+	return 1-DEEP*sin(pi*t/PASS)^2
 end
 -- One cycle to a pair of footfalls, over the lengths the feet are heard at.
 function Lamp.stride(s,root,me,dt:number)
@@ -107,18 +94,19 @@ local function create(head,mine)
 	local mount=Instance.new("Attachment")
 	mount.Name="ShoulderLamp"
 	mount.CFrame=BASE
-	-- The shadowed cone carries. The held torch lays a harder core inside it.
-	-- The spill finds your boots and nothing else.
-	local main=beam(mount,"Beam",if mine then 46 else 38,if mine then 56 else 34,if mine then THROW else SHARED,true)
+	-- The shadowed cone carries. The held torch lays a brighter core inside it.
+	-- The spill is the floor in front of your boots and what one brushes past.
+	local main=beam(mount,"Beam",if mine then WIDE else MATE_WIDE,if mine then REACH else MATE_REACH,if mine then THROW else SHARED,true)
 	if mine then main:SetAttribute("OwnTorch",true) end
-	local spill=if mine then beam(mount,"Spill",112,13,SPILL,false) else nil
+	local spill=if mine then beam(mount,"Spill",124,17,SPILL,false) else nil
+	if spill then spill:SetAttribute("OwnTorch",true) end
 	mount.Parent=head
-	return {mount=mount,main=main,spill=spill,fault={seed=math.random()*90},b=main.Brightness,t=24,s=SPILL}
+	return {mount=mount,main=main,spill=spill,pass={},b=main.Brightness,t=24,s=SPILL}
 end
 
 function Lamp.new(ctx,rays)
 	local self=setmetatable({ctx=ctx,rays=rays,crew={},glow=0,aim=nil,vy=0,vp=0,walk={phase=0,speed=0},
-		run=0,rest=0,steady=0,turn=0,rate=0,wound=0,look=0,hand={}},Lamp)
+		run=0,rest=0,steady=0,pant=0,lungs=0,turn=0,rate=0,wound=0,look=0,open=1,count=0,hand={},news={}},Lamp)
 	-- Anybody staging something may ask what the torch is on, or put it out.
 	ctx.torch=self
 	return self
@@ -150,14 +138,20 @@ function Lamp:press(seq:number)
 end
 
 -- Out for this long, whatever is left in it. A staged thing is not standing
--- there when it comes back.
-function Lamp:cut(seconds:number)
-	self.cutUntil=max(self.cutUntil or 0,os.clock()+seconds)
+-- there when it comes back, so it is hardly ever refused: a figure that is gone between two
+-- frames in plain light looks worse than a light that goes out. The slow one waits half a
+-- minute after it. See hold.
+function Lamp:cut(seconds:number):boolean
+	local now=os.clock()
+	if now-(self.cutAt or -math.huge)<APART then return now<(self.cutUntil or 0) end
+	self.cutAt,self.cutUntil=now,now+seconds
+	return true
 end
 -- Is a point inside this many degrees of the beam, and is the beam alight?
 function Lamp:finds(point:Vector3,degrees:number):boolean
 	local cf=self.cframe
-	if not cf or self.glow<.12 then return false end
+	-- An ember finds nothing.
+	if not cf or self.glow<=EMBER+.03 then return false end
 	local d=point-cf.Position
 	return d.Magnitude>.01 and d.Unit:Dot(cf.LookVector)>=cos(rad(degrees))
 end
@@ -174,6 +168,8 @@ function Lamp:destroy()
 	clear(self)
 	if self.view then self.view:destroy() end
 	self.view=false
+	if self.sign then self.sign:destroy() end
+	self.sign=false
 	if self.ctx.torch==self then self.ctx.torch=nil end
 end
 
@@ -193,6 +189,18 @@ local function viewer(self)
 	end
 	if view~=nil or self.looks>10 then self.view=view or false end
 	return self.view
+end
+
+-- And so is what is written about it.
+local function signer(self)
+	if self.sign~=nil then return self.sign end
+	local fine,sign=pcall(function()
+		local module=script.Parent:FindFirstChild("TorchSign")
+		return module and require(module).new(self.ctx) or nil
+	end)
+	if not fine and typeof(script)=="Instance" then warn("[BLACKOUT] Torch / "..tostring(sign)) end
+	self.sign=fine and sign or false
+	return self.sign
 end
 
 local function charge(ctx,row)
@@ -255,22 +263,27 @@ local function sway(self,me,root,yaw,pitch,dt)
 	local held=me.breath==true or ctx.localBreath==true
 	local still=toward(self,"steady",if held then 1 else 0,(if held then 12 else 2)*dt)
 	local wound=self.wound
-	local big=(1+1.6*run)*pace
+	-- The pace is in it already. Three degrees to either side five times a second was a beam that
+	-- nobody could see by.
+	local big=(1+.25*run)*pace
 	local a,b=sin(walk.phase),sin(2*walk.phase)
 	yaw+=rad(.8)*big*a
 	pitch+=rad(.6)*big*b-rad(4.6)*run+rad(1.2)*rest
 	-- Lungs under the arm, then a hand that is never quite empty of thought.
-	local breath=sin(clock*2*pi/(if me.winded then 1.1 else 2.4))*(1-still)
-	pitch+=rad(if me.winded then .8 else .32)*breath
+	-- Counted on from where it is. Out of breath and back again is no jump of the hand.
+	local pant=toward(self,"pant",if me.winded then 1 else 0,4*dt)
+	self.lungs=((self.lungs or 0)+dt*2*pi/(2.4-1.3*pant))%(2*pi)
+	local breath=sin(self.lungs)*(1-still)
+	pitch+=rad(.32+.3*pant)*breath
 	local drift=1-.75*still
 	yaw+=rad(.75)*noise(clock*.31,3.7)*drift
 	pitch+=rad(.6)*noise(clock*.27,8.1)*drift
 	local spent=0
 	if held and ctx.rules and ctx.rules.airLeft then spent=clamp(1-ctx.rules.airLeft(me,ctx.now())/3,0,1) end
-	local nerves=max((ctx.fear or 0)^1.6*(if held then .5 else 1),spent)
-	if nerves>.02 then
-		yaw+=rad(1.1)*nerves*noise(clock*7.3,1.3)
-		pitch+=rad(.95)*nerves*noise(clock*8.1,6.9)
+	-- Not from fear. A beam that shakes is a beam nobody can see by.
+	if spent>.02 then
+		yaw+=rad(1.1)*spent*noise(clock*7.3,1.3)
+		pitch+=rad(.95)*spent*noise(clock*8.1,6.9)
 	end
 	if wound>.02 then
 		yaw+=rad(1.5)*wound*cos(self.turn)
@@ -326,8 +339,8 @@ function Lamp:step(camera,dt:number?)
 	local me=ctx.me
 	local active=ctx.state and ctx.state.phase=="Active" and me and camera
 	if not active then
-		self.burst,self.dipped=nil,nil
 		if self.trial or next(self.crew) then clear(self) end
+		if self.sign then self.sign:away() end
 		return
 	end
 	for slot,rig in self.crew do
@@ -372,19 +385,23 @@ end
 -- knows what they have heard and seen and nothing else.
 local function told(ctx) return if ctx.dread then ctx.known else ctx.threat end
 
+-- Ran dry, and nobody has wound it. Off by choice is dark, empty is not.
+local function dry(row,mate,cell)
+	if mate.lamp==true or mate.hide then row.dry=false
+	elseif cell<=0 then row.dry=true end
+	return row.dry==true
+end
 -- Somebody else's light, and the first sign that they have company.
 function Lamp:follow(rig,head,mate,cell,on)
 	local ctx=self.ctx
-	local lit=on and cell>0
+	local lit=dry(rig,mate,cell) and not mate.fatalAt and not mate.death or on
 	if rig.main.Enabled~=lit then rig.main.Enabled=lit end
 	if not lit then return end
 	local threat=told(ctx)
-	local worst=if cell<.3 then .6*(1-cell/.3) else 0
-	if threat and threat.position and threat.mode~="Dormant" and threat.mode~="Recess" then
-		worst=max(worst,1-(threat.position-head.Position).Magnitude/NEAR)
-	end
-	put(rig,rig.main,"b",SHARED*Lamp.power(cell)*Lamp.falter(rig.fault,self.clock,clamp(worst,0,1),ctx.settings.reduced)
-		*(if mate.torch=="Cracked" then .7 else 1))
+	local far=if threat and threat.position and threat.mode~="Dormant" and threat.mode~="Recess"
+		then (threat.position-head.Position).Magnitude else nil
+	put(rig,rig.main,"b",SHARED*Lamp.power(cell)*Lamp.shade(rig.pass,self.clock,far,ctx.settings.reduced)
+		*(if mate.torch=="Cracked" then WORSE else 1))
 	tint(rig,cell)
 	self:harness(rig,head,mate)
 end
@@ -397,37 +414,21 @@ function Lamp:harness(rig,head,mate)
 		elseif tilt then C(BASE.Position)*R(rad(tilt),0,0) else BASE
 end
 
-local function tremor(self,lit)
-	local ctx,clock=self.ctx,self.clock
-	local near=told(ctx)
-	if not lit or not near or near.mode=="Dormant" or near.distance>40 then return 0,0 end
-	if not self.burst or clock-self.burst>=3 then
-		self.burst=clock
-		if not self.dipped then self.dipped=clock end
-		-- The loose pawl of its own crank. What the bank calls a rattle is in his throat.
-		if ctx.dread and ctx.dread.foley then
-			ctx.dread:foley("Pawl",nil,.24,1.7)
-			ctx.dread:foley("Pawl",nil,.17,2,.13)
-		end
+-- How much of it is wanted for what is right in front of the glass, 0 to 1 in its own time.
+local function shy(self,eye,dt,calm)
+	self.count+=1
+	if self.count%4==1 then
+		local hit=workspace:Raycast(eye.Position,eye.LookVector*OPEN,self.rays)
+		self.space=if self.ctx.reading then 0 else hit and hit.Distance or OPEN
 	end
-	local age=clock-self.burst
-	if age>=1 then return 0,0 end
-	local dip=rad(8)*sin(pi*clamp((clock-self.dipped)/.28,0,1))
-	local amount=rad(2+clamp((40-near.distance)/20,0,1))*sin(pi*age)
-	return amount*sin(43*age),amount*.52*sin(57*age)-dip
+	local want=SHY+(1-SHY)*smooth((self.space-CLOSE)/(OPEN-CLOSE))
+	self.open+=(want-self.open)*(if dt==0 then 1 else 1-exp(-(if calm then 1.6 else 2.6)*dt))
+	return self.open
 end
 
 function Lamp:hold(rig,head,character,camera,me,cell,on,aimed,dt)
 	local ctx,clock=self.ctx,self.clock
 	local calm=ctx.settings.reduced==true
-	local threat=aimed and told(ctx)
-	local near=threat and threat.distance and threat.distance<=40 and threat.mode~="Dormant" and threat.mode~="Recess"
-	if near and not calm then
-		self.nearAt=self.nearAt or clock
-	elseif not threat or not threat.distance or threat.distance>45 or calm then
-		self.nearAt=nil
-	end
-	local sinceNear=if self.nearAt then clock-self.nearAt else math.huge
 	-- The crank. It takes a moment to come up to speed and runs down again.
 	local turning=aimed and not me.hide and (me.winding==true or ctx.localWind==true)
 	self.rate+=((if turning then TURNS else 0)-self.rate)*(1-exp(-(if turning then 3.4 else 7)*dt))
@@ -443,20 +444,25 @@ function Lamp:hold(rig,head,character,camera,me,cell,on,aimed,dt)
 			if mix and mix.shot then mix:shot("Glass",head.Position,40,1,.86,4) end
 		end
 		rig.cracked=cracked
-		rig.main.Range=if cracked then 34 else 56
+		rig.main.Range=if cracked then WORSE_REACH else REACH
 	end
-	local lit=on and (cell>0 or turning)
+	local sign=signer(self)
+	-- What it will say when the other end has heard of the crank. Never less than a moment ago.
+	local level=if sign then sign:level(me,cell,turning,clock) else cell
+	-- A hand on the crank is a light, whatever the switch says. The server switches it on.
+	local lit=(dry(rig,me,cell) or turning) and not me.fatalAt and not me.death or on
 	if rig.main.Enabled~=lit then rig.main.Enabled=lit end
 	if rig.spill and rig.spill.Enabled~=(lit and aimed) then rig.spill.Enabled=lit and aimed end
 
 	local want=0
 	if lit then
-		want=max(Lamp.power(cell),.5*self.wound)
 		-- The hand on the crank is the lamp, while it turns.
-		if self.wound>0 and not calm then want*=1+self.wound*(.3*sin(self.turn)-.08) end
-		want*=Lamp.falter(rig.fault,clock,if aimed then Lamp.trouble(max(cell,.35*self.wound),told(ctx)) else .5,calm)
-		if sinceNear<.5 then want*=1-.45*sin(pi*sinceNear/.5) end
-		if cracked then want*=.8 end
+		want=max(Lamp.power(level),.8*self.wound)
+		local threat=aimed and told(ctx)
+		if self.cutAt~=rig.cutAt then rig.cutAt,rig.pass.passed=self.cutAt,self.cutAt-PASS end
+		want*=Lamp.shade(rig.pass,clock,if threat and threat.mode~="Dormant" and threat.mode~="Recess" then threat.distance else nil,calm)
+		if sign and not calm then want*=sign:nod(clock) end
+		if cracked then want*=WORSE end
 		if clock<(self.cutUntil or 0) then want=0 end
 		if self.shockAt and not calm then
 			local since=clock-self.shockAt
@@ -464,16 +470,21 @@ function Lamp:hold(rig,head,character,camera,me,cell,on,aimed,dt)
 			if since>=.5 then self.shockAt=nil end
 		end
 	end
+	if sign then
+		local h=self.news
+		h.lit,h.turning,h.cracked,h.up,h.dt,h.clock=on,turning,cracked,aimed,dt,clock
+		sign:step(me,cell,h)
+	end
 	-- A filament, not a pixel.
 	self.glow+=(want-self.glow)*(1-exp(-dt*(if calm then 7 elseif want>self.glow then 24 else 34)))
 	if abs(want-self.glow)<.004 then self.glow=want end
 	-- Nothing has been drawn for the first press yet. Start where it will be.
 	if dt==0 then self.glow=want end
 	local cold=ctx.chill or 0
-	local glow=self.glow*(1-.45*cold)
-	local angle=46-15*cold
+	local glow=self.glow*(1-.12*cold)*(if aimed then shy(self,camera.CFrame,dt,calm) else 1)
+	local angle=(if cracked then WIDE-4 else WIDE)-4*cold
 	if abs(rig.main.Angle-angle)>.15 then rig.main.Angle=angle end
-	tint(rig,if self.wound>0 then max(cell,.3*self.wound) else cell)
+	tint(rig,max(level,.3*self.wound))
 	put(rig,rig.main,"b",(if aimed then THROW else SHARED)*glow)
 	if rig.spill then put(rig,rig.spill,"s",SPILL*glow,.003) end
 
@@ -497,18 +508,6 @@ function Lamp:hold(rig,head,character,camera,me,cell,on,aimed,dt)
 	if calm then self.aim=nil else
 		yaw,pitch=wrist(self,eye,dt)
 		yaw,pitch,x,y=sway(self,me,character:FindFirstChild("HumanoidRootPart"),yaw,pitch,dt)
-		if near and self.nearAt then
-			local t=sinceNear%4
-			if t<1 then
-				local arc=rad(2.5)*sin(pi*t)
-				yaw+=arc*sin(t*pi*8)
-				pitch+=arc*cos(t*pi*8)
-			end
-		end
-		local shake=cold*(if me.breath then .3 else 1)
-		local dx,dy=tremor(self,lit)
-		yaw+=dx+.019*shake*noise(clock*7.4,3.1)
-		pitch+=dy+.015*shake*noise(clock*8.3,5.3)
 	end
 	self.yaw,self.pitch=yaw,pitch
 	local source
@@ -516,7 +515,7 @@ function Lamp:hold(rig,head,character,camera,me,cell,on,aimed,dt)
 		local h=self.hand
 		h.eye,h.camera,h.me,h.dt,h.calm,h.clock=eye,camera,me,dt,calm,clock
 		h.yaw,h.pitch,h.x,h.y=yaw,pitch,x,y
-		h.on,h.glow,h.cell,h.cracked=lit,glow,cell,cracked
+		h.on,h.glow,h.cell,h.cracked=lit,glow,level,cracked
 		h.turn,h.turning,h.tone=self.turn,turning,rig.main.Color
 		-- Movement runs through here. A broken model must not take it along.
 		local fine,at=pcall(view.step,view,h)

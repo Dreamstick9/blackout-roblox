@@ -268,6 +268,7 @@ function Wash:chain()
 	if not self.key then
 		ctx.haul:add("PumpLock",{solver="Slide",part=part,catch=false,hands=1,stroke=true,ends=false,seconds=.5,hurried=.3,
 			label="Hollis has the key",room="L02",
+			why=function() return "it is locked: find the key of Hollis",if ctx.handles.WashKey then "WashKey" else nil,true end,
 			onMove=function(row) row.loud,row.sound=0,nil end,
 			onEvent=function(_,name)
 				if name~="stroke" then return end
@@ -353,7 +354,7 @@ function Wash:watched(h)
 		if not up(p) then continue end
 		local from,look=eye(p),p.root.CFrame.LookVector
 		local d=DOORWAY[1]-from
-		if math.abs(d.Y)<9 and d.Magnitude<(if p.lamp then 56 else 30) and flat(d).Magnitude>.1
+		if math.abs(d.Y)<9 and d.Magnitude<(if p.lamp then self.ctx.rules.Beam.Range else 30) and flat(d).Magnitude>.1
 			and Rules.direction(look,flat(d).Unit):Dot(flat(d).Unit)>.45 and h.physics:sight(from,DOORWAY[1]) then
 			if not Place.inside(p.root.Position) then return "Straight" end
 			within="Inside"

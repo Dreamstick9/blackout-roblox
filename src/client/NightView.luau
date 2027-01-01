@@ -21,7 +21,7 @@ local V,C,A,RGB=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local UP,FLAT=Vector3.yAxis,V(1,0,1)
 local noise,sin,clamp,rad,exp=math.noise,math.sin,math.clamp,math.rad,math.exp
 
-View.Acts={"FlywheelView","RadioView","CageView","NestView","CameraRoom","ClimbView","ClimbModels","SignedView","RiderView","LastLight","CylindersView","KnifeView","PassageLamps","RampLips","HandsetView","HallGatesView","HatsView","BeforeView","ClimbTries","CrewPhoto","StringsView","DeadSetView","LastTorchView","RoomLight","RoomAir","WorksSound","ClimbLight","ClimbDread","ClimbHaunt","ClimbSound"}
+View.Acts={"FlywheelView","RadioView","CageView","NestView","CameraRoom","ClimbView","ClimbModels","SignedView","RiderView","LastLight","CylindersView","KnifeView","PassageLamps","RampLips","HandsetView","HallGatesView","HatsView","BeforeView","ClimbTries","BandGuide","ThrowGuide","CrewPhoto","StringsView","DeadSetView","LastTorchView","RoomLight","RoomAir","WorksSound","ClimbLight","ClimbDread","ClimbHaunt","ClimbSound"}
 local FAULTS=3
 -- The pumps -----------------------------------------------------------------------
 local RISE,FALL=1.1,1.6

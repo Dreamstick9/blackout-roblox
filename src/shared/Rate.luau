@@ -287,6 +287,8 @@ local function lead(self,c)
 	return nil
 end
 
+-- For a night that is asked without the rules of this one.
+local BEAM=table.freeze({Angle=62,Range=75})
 local function watched(c)
 	local crank=c.handles.Crank
 	if not crank then return true end
@@ -295,7 +297,7 @@ local function watched(c)
 		if not p.connected or not p.root or not p.root.Parent or p.life=="Dead" then continue end
 		local offset=at-p.root.Position
 		if offset.Magnitude<10 then return true end
-		if not p.lamp or offset.Magnitude>56 then continue end
+		if not p.lamp or offset.Magnitude>(c.rules and c.rules.Beam or BEAM).Range then continue end
 		if not p.winding and c.rules and c.rules.cellLeft and c.rules.cellLeft(p,c.now)<=0 then continue end
 		local character=p.root.Parent
 		local head=character.FindFirstChild and character:FindFirstChild("Head")
@@ -307,7 +309,7 @@ local function watched(c)
 			local pitch=math.rad(tilt)
 			aim=Vector3.new(aim.X*math.cos(pitch),math.sin(pitch),aim.Z*math.cos(pitch))
 		elseif p.aim then aim=p.aim end
-		if delta.Unit:Dot(aim)<math.cos(math.rad(23)) then continue end
+		if delta.Unit:Dot(aim)<math.cos(math.rad((c.rules and c.rules.Beam or BEAM).Angle*.5)) then continue end
 		local rays=RaycastParams.new()
 		rays.IncludeInstances={c.world.Scenery,c.world.Gates}
 		rays.RespectCanCollide=true

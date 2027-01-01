@@ -362,6 +362,8 @@ function Hands:setLamp(p,on)
 	return true
 end
 
+-- What has to be in a cell before a turn of the crank makes the lamp a lamp again.
+local CATCH=.02
 local function canWind(c,p)
 	return p.life=="Up" and not p.hold and not p.drag and not p.pulledBy and not p.vault and not p.hide and not p.waking
 		and not (p.hand and (heavy[p.hand] or c.rules.isGlass(p.hand)))
@@ -398,9 +400,10 @@ function Hands:light(p)
 			p.windNext=if now-p.windNext<beat then p.windNext+beat else now+beat
 			c.emit("Wind",p.root.Position,tostring(p.slot))
 			c.noise(p.root.Position,c.rules.Noise.Wind,"Wind",p.slot)
-			-- A lamp that ran dry catches again as the dynamo turns over.
-			if p.lampOut and c.rules.cellLeft(p,now)>.1 then self:setLamp(p,true) end
 		end
+		-- The first turn of the dynamo lights it, whether it ran dry or was switched off.
+		-- Somebody who turns the crank wants light, and bars that fill in the dark are a fault.
+		if not p.lamp and c.rules.cellLeft(p,now)>=CATCH then self:setLamp(p,true) end
 		if c.rules.cellLeft(p,now)>=(if p.torch=="Cracked" then .5 else 1) then self:wind(p,false) end
 	elseif p.lamp and c.rules.cellLeft(p,now)<=0 then
 		self:setLamp(p,false)
@@ -510,9 +513,10 @@ local function bang(c,p)
 	return true
 end
 
--- Lungs that let go while it is breathing out are covered by it. Nothing hears
--- them, which is the creature's side of it, and they fill three times as fast
--- for as long as that breath of its lasts. One edge says all of that.
+-- Lungs that are let go of before they are empty are silent for a moment, and fill three
+-- times as fast for as long. That is all anybody has to know. Let go while it is breathing
+-- out, the moment lasts as long as that breath of its does, and that is only a present.
+-- One edge says all of it.
 function Hands:breathe(p,on)
 	local c=self.c
 	local held=p.breath==true
@@ -527,7 +531,8 @@ function Hands:breathe(p,on)
 			end
 		end
 	end
-	p.airTo=if left>0 then c.now+left else 0
+	local rest=c.rules.restFor(p.air,left)
+	p.airTo=if rest>0 then c.now+rest else 0
 	if left>0 then c.trace("Together",("%d / %.2f"):format(p.slot,left)) end
 	return ok
 end

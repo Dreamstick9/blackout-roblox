@@ -14,7 +14,9 @@ local DEPTH=1.9
 local SEAT=V(0,.46,-.02)
 local TIP=V(0,.46,-.64)
 local THROW=.17
-local CORE=1.9
+-- A brighter middle and no ring round it: wide, and no more than two thirds of the beam.
+local CORE,CORE_WIDE,CORE_REACH=1.5,30,75
+local BROKEN_WIDE,BROKEN_REACH=22,50
 -- Clipped to the chest while both hands are busy, held at the belt to wind.
 local CHEST,BELT=V(.26,-.40,-.12),V(.08,-.55,-.30)
 local BOTH={Stripes=true,Dots=true,Bars=true,Case=true}
@@ -93,7 +95,7 @@ local function build()
 	local hot=Instance.new("SpotLight")
 	hot.Name="Core"
 	hot.Face=Enum.NormalId.Front
-	hot.Angle,hot.Range,hot.Brightness,hot.Shadows=17,58,0,false
+	hot.Angle,hot.Range,hot.Brightness,hot.Shadows=CORE_WIDE,CORE_REACH,0,false
 	hot.Parent=seat
 	g.hot=hot
 	-- What comes back off the room onto the glove. Reaches nothing else.
@@ -104,6 +106,8 @@ local function build()
 	wash.Range,wash.Brightness,wash.Shadows=2,0,false
 	wash.Parent=mount
 	mount.Parent=g.drum
+	-- Part of the torch, and no lamp of the building. See LightKit.
+	for _,lamp in {glow,hot,wash} do lamp:SetAttribute("OwnTorch",true) end
 	g.mount,g.wash=mount,wash
 	g.grip=R(0,0,-pi*.5)
 	g.side=1
@@ -112,7 +116,8 @@ end
 -- One crack, in from the edge and most of the way across, and where it has forked.
 -- Corners and the width at each. This close to the bulb a wire's width of it is a
 -- black branch across a room. The bell hides it from the person behind.
-local PANE=.48
+-- It has to stand far enough in for the widest of the light to go over the edge of it.
+local PANE=.35
 local cracks={
 	{{.176,.106,.026},{.147,.073,.022},{.099,.085,.018},{.037,.020,.015},{-.009,.030,.012},{-.074,-.034,.010}},
 	{{.147,.073,.016},{.130,.003,.013},{.151,-.065,.011},{.127,-.127,.010}},
@@ -256,7 +261,7 @@ local function light(self,h,shown)
 		self.cracked=h.cracked
 		-- What is left of the lens throws its hot spot off to one side.
 		g.offsets[g.core]=C(SEAT)*(if h.cracked then R(.10,-.17*g.side,0) else C())
-		g.hot.Angle,g.hot.Range=if h.cracked then 11 else 17,if h.cracked then 30 else 58
+		g.hot.Angle,g.hot.Range=if h.cracked then BROKEN_WIDE else CORE_WIDE,if h.cracked then BROKEN_REACH else CORE_REACH
 		g.step=nil
 	end
 	local lit=clamp(math.ceil(h.cell*4-.15),0,4)

@@ -14,7 +14,7 @@
 --
 -- A hand on the pump takes the needle up to the middle of the black and keeps it there.
 -- One in a hurry gets there sooner and goes on past it. Nobody's lets it sink. Only time
--- in the black counts and it takes twenty seconds of that. Into the hatched part and the
+-- in the black counts and it takes fifteen seconds of that. Into the hatched part and the
 -- breaker goes, and the room with it. Somewhere past half way the lamps sag by
 -- themselves. What was at the door is inside when they come back.
 --
@@ -54,8 +54,8 @@ local REFILL=5
 -- hurry, and what the needle loses in a second with nobody there.
 local LOW,HIGH,TRIP=40,70,85
 local MIDDLE=(LOW+HIGH)*.5
-local QUIET,QUICK=12,5
-local NEED,LEAK,WORN,THIN=20,4.2,2.4,1.6
+local QUIET,QUICK=8,4
+local NEED,LEAK,WORN,THIN=15,4.2,2.4,1.6
 -- Two knocks, this long to let go of the bar, and what the last of it is worth to a hand
 -- that has not, by the travel. Less with a friend's light on it.
 local WARNED,LAST,KICK,LIT,MOST=1.7,.5,120,24,36
@@ -341,6 +341,7 @@ function latch(self,leans)
 	part:SetAttribute("Beside",true)
 	ctx.haul:add("Reagent",{solver="Slide",part=part,catch=false,at=at,ends=not leans,room=WARD,hands=1,
 		label=if leans then "Hold the latch" else "Pull the latch",
+		why=if leans then function(row) return if row.at>=1 then "hold it: somebody else turns the numbers" else nil,"Reagent1" end else nil,
 		can=function() return ctx.now>=(self.stuck or 0),"It has sprung back" end,
 		onDone=function(_,p) try(self,p) end})
 end
@@ -627,6 +628,12 @@ local function rig(self)
 	-- Stroke after stroke for as long as it is held. Contracts has how long one takes.
 	ctx.haul:add("RackPump",{solver="Slide",part=part,catch=false,ends=false,label="Work the pump",room=LAB,
 		can=function() return self.raw(LAB) and not self:out(),if self:out() then "The breaker's out" else "No power in here" end,
+		-- Done is on the handle already. It only goes up with the pressure where it should be.
+		why=function()
+			if self.sag or self.cutAt or self.held>=NEED-1e-6 then return "hold on" end
+			if self.steam>HIGH then return "too much pressure: let go for a moment",nil,true end
+			return if self.steam<LOW then "pressure is low: keep pumping" else nil
+		end,
 		onMove=function(row,p)
 			self.stroke+=math.abs(row.at-self.pumpAt)
 			self.pumpAt=row.at
