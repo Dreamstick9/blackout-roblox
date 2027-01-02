@@ -54,7 +54,6 @@ function Book.new(ctx)
 	self.time.TextXAlignment=Enum.TextXAlignment.Right
 	self.title=U.type(f,"Heading",U.typed,28,U.paper,21,33,310,56)
 	self.exit=U.type(f,"Back",U.body,17,U.ash,0,5,54,49,true,true)
-	self.exit.Modal=true
 	self.exit.Text="Back"
 	self.exit.Activated:Connect(function()self:back()end)
 	local sheet=Instance.new("ScrollingFrame")
@@ -169,7 +168,6 @@ local function pointer(input)
 end
 local function make(self,i)
 	local tab=U.type(self.sheet,"Entry"..i,U.body,1,U.paper,0,0,100,50,false,true)
-	tab.Modal=true
 	local label=U.type(tab,"Label",U.body,18,U.paper,13,0,190,48)
 	local value=U.type(tab,"Amount",U.mono,14,U.ash,190,0,90,48)
 	value.TextXAlignment=Enum.TextXAlignment.Right

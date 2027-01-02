@@ -98,6 +98,13 @@ function Controls.new(ctx)
 		ctx = ctx, focus = Focus.new(ctx), preview = Preview.new(ctx), down = {}, movement = {},
 		oldMode = ctx.player.CameraMode, oldIcon = Input.MouseIconEnabled, oldMouse = Input.MouseBehavior,
 	}, Controls)
+	-- A modal button lets Roblox release the cursor even in first person.
+	-- Keep one owner so hidden journal buttons cannot override field capture.
+	local cursor = Instance.new("TextButton")
+	cursor.Name, cursor.Size, cursor.Text = "FreeCursor", UDim2.fromOffset(0, 0), ""
+	cursor.BackgroundTransparency, cursor.Active, cursor.Selectable = 1, false, false
+	cursor.Parent = ctx.gui
+	self.cursor = cursor
 	-- What is left in this chest, as near to now as anybody can know it, and how
 	-- much of its out-breath there is to let go under.
 	ctx.air = function() return ctx.rules.airLeft(ctx.lungs or ctx.me, ctx.now()) end
@@ -739,6 +746,13 @@ function Controls:press(raw: string, contact: InputObject?, again: any?)
 	-- resolved action on the press edge so release cannot switch jobs.
 	local key = FIELD[raw] or raw
 	if ctx.keys then key=ctx.keys:resolve(ctx.mode(),key) end
+	if key == "CameraLock" then
+		if ctx.mode() == "Keyboard" and not ctx.intro and not ctx.me.death and not ctx.me.fatalAt
+			and (active(ctx) or inBay(ctx)) then
+			self.mouseUnlocked = not self.mouseUnlocked
+		end
+		return
+	end
 	if inBay(ctx) then
 		edge.practice=true
 		edge.key=key
@@ -1365,9 +1379,14 @@ function Controls:step(dt: number)
 	end
 	-- Between one fall and the next go there is a second of black, and no pointer in it.
 	local falling = ctx.climb ~= nil and ctx.climb.fell == true and not (ctx.me and ctx.me.rejoining)
-	local desired = if (live or falling) and ctx.mode() == "Keyboard" then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
+	local keyboard = ctx.mode() == "Keyboard"
+	local unlocked = live and keyboard and self.mouseUnlocked and not falling
+	local released = unlocked and not Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+	local capture = keyboard and (live or falling) and not released
+	local cursor = released or not live and not falling
+	if self.cursor.Modal ~= cursor then self.cursor.Modal = cursor end
+	local desired = if capture then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
 	if Input.MouseBehavior ~= desired then Input.MouseBehavior = desired end
-	local cursor = not live and not falling
 	if Input.MouseIconEnabled ~= cursor then Input.MouseIconEnabled = cursor end
 	if not live then
 		if ctx.modal and root then ctx.player:Move(Vector3.zero, true) end
@@ -1436,6 +1455,7 @@ function Controls:destroy()
 	self:interrupt()
 	if self.taps then self.taps:Disconnect() end
 	self.bindings:destroy()
+	self.cursor:Destroy()
 	self.focus:destroy()
 	self.lamps:destroy()
 	self.preview:destroy()

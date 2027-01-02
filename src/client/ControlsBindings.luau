@@ -13,7 +13,7 @@ local PULLED, LET = 0.5, 0.15
 
 local K = Enum.KeyCode
 local layout = {
-	Sprint = {K.LeftShift, K.RightShift, K.ButtonL3}, Crouch = {K.C, K.ButtonB},
+	Sprint = {K.LeftShift, K.ButtonL3}, Crouch = {K.C, K.ButtonB}, CameraLock = {K.RightShift},
 	Use = {K.E, K.ButtonX}, Action = {K.MouseLeftButton, K.ButtonR2},
 	Cancel = {K.Q, K.ButtonY}, Vault = {K.Space, K.ButtonA}, Drag = {K.H, K.ButtonL2},
 	Slot1 = {K.One, K.ButtonL1}, Slot2 = {K.Two, K.ButtonR1},
