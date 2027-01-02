@@ -590,6 +590,7 @@ local function keys(ctx)
 	return k("Use")..": take, open, read.  "..hold.." "..k(work)..": work on a thing.\n"
 		..k("Crouch")..": crouch.  "..k("Sprint")..": run.  hold "..k("Vault")..": hold your breath.\n"
 		..k("Light")..": torch.  hold "..k("Light")..": charge the torch.  "..k("Drop")..": put down.  "..k("Action")..": throw."
+		..(if ctx.mode()=="Keyboard" then "\n"..k("CameraLock")..": toggle mouse lock." else "")
 end
 local function answers(ctx,act)
 	local now=Pages.goal(ctx)
